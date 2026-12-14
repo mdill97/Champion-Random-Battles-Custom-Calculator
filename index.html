@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Champions Randbats Calc</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a tournament scoresheet. Two mirrored columns (you / opponent); the only loud element is the HP bar on every move row. */
+:root{--bg:#eff0ec;--panel:#fff;--ink:#151a23;--muted:#5b6473;--line:#d5d8d1;--accent:#93690a;--accent-soft:#f3e7c4;--track:#e4e6e0;
+  --hp-good:#2f9e5b;--hp-mid:#d39a12;--hp-low:#d14b3c;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f131a;--panel:#171c26;--ink:#e9ecf1;--muted:#98a2b3;--line:#2b3242;--accent:#e2b23c;--accent-soft:#3a2f12;--track:#252c3a;--hp-good:#41b872;--hp-mid:#e4b03a;--hp-low:#e8695b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f131a;--panel:#171c26;--ink:#e9ecf1;--muted:#98a2b3;--line:#2b3242;--accent:#e2b23c;--accent-soft:#3a2f12;--track:#252c3a;--hp-good:#41b872;--hp-mid:#e4b03a;--hp-low:#e8695b}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--body);padding:20px 16px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;border-bottom:3px solid var(--ink);padding-bottom:8px}
+.top h1{font:700 34px/1 var(--display);letter-spacing:.02em;text-transform:uppercase;margin:0}
+.top p{margin:0;color:var(--muted);font-size:14px}
+</style>
+<header class="top">
+  <h1>Champions Randbats Calc</h1>
+  <p>Damage calculator for [Gen 9 Champions] Random Battle, singles. Levels and stat points come from the format's own sets.</p>
+</header>
+
+<style>
+.matchup{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 14px}
+.mu-names{font:600 24px/1.1 var(--display);letter-spacing:.01em;text-transform:uppercase;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.mu-names small{font:500 13px var(--mono);color:var(--muted);text-transform:none}
+.mu-names .vs{font:500 14px var(--mono);color:var(--muted);text-transform:lowercase}
+.speed{font:500 13px var(--mono);background:var(--accent-soft);border-left:3px solid var(--accent);padding:4px 9px;border-radius:2px}
+.matchup .spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:3px;padding:5px 11px;cursor:pointer;font-weight:500;font-size:14px}
+.btn:hover{border-color:var(--ink)}
+</style>
+<section class="matchup" aria-label="Matchup">
+  <div class="mu-names" id="mu-names"></div>
+  <div class="speed" id="speed"></div>
+  <span class="spacer"></span>
+  <button class="btn" id="swap" type="button">Swap sides</button>
+</section>
+
+<style>
+.field{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:14px}
+.field label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.field .lab{font:600 13px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+select,input[type="text"],input[type="number"]{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:5px 7px;min-height:32px;max-width:100%}
+.tog{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 11px;cursor:pointer;font-size:13px;min-height:28px}
+.tog:hover{border-color:var(--muted)}
+.tog[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<section class="field" aria-label="Field">
+  <span class="lab">Field</span>
+  <label for="weather">Weather
+    <select id="weather"><option value="">None</option><option>Sun</option><option>Rain</option><option>Sand</option><option>Snow</option></select></label>
+  <label for="terrain">Terrain
+    <select id="terrain"><option value="">None</option><option>Electric</option><option>Grassy</option><option>Psychic</option><option>Misty</option></select></label>
+  <button class="tog" id="trickroom" type="button" aria-pressed="false">Trick Room</button>
+  <button class="tog" id="gravity" type="button" aria-pressed="false">Gravity</button>
+</section>
+
+<style>
+.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media (max-width:820px){.sides{grid-template-columns:minmax(0,1fr)}}
+.side{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--ink);border-radius:4px;padding:14px;display:flex;flex-direction:column;gap:11px;min-width:0}
+.side[data-i="0"]{border-top-color:var(--accent)}
+.side-head{display:flex;align-items:center;gap:10px}
+.tag{font:600 13px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.side[data-i="0"] .tag{color:var(--accent)}
+.mon{flex:1;min-width:0;font:600 22px/1.1 var(--display);text-transform:uppercase;letter-spacing:.01em;padding:6px 9px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips:empty{display:none}
+.chips .lab{font-size:12px;color:var(--muted);margin-right:2px}
+.idline{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;font:400 12.5px var(--mono);color:var(--muted)}
+.idline b{color:var(--ink);font-weight:600}
+.type{display:inline-block;background:var(--t,#777);color:#fff;font:600 11.5px/1 var(--display);letter-spacing:.07em;text-transform:uppercase;padding:3px 6px 2px;border-radius:2px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+.controls label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);min-width:0}
+.controls select,.controls input{width:100%;font-size:14px;color:var(--ink)}
+.controls .wide{grid-column:1/-1}
+.hprow{display:flex;gap:8px;align-items:center}
+.hprow input[type="range"]{flex:1;min-width:0;accent-color:var(--accent)}
+.hprow input[type="number"]{width:68px;font-family:var(--mono)}
+.boosts{display:flex;flex-wrap:wrap;gap:6px 12px;font:500 12.5px var(--mono)}
+.boost{display:flex;align-items:center;gap:3px}
+.boost span{color:var(--muted);min-width:26px}
+.boost output{min-width:24px;text-align:center}
+.boost output.pos{color:var(--hp-good)}.boost output.neg{color:var(--hp-low)}
+.boost button{width:24px;height:24px;border:1px solid var(--line);background:var(--panel);border-radius:3px;cursor:pointer;line-height:1;padding:0}
+.boost button:hover{border-color:var(--ink)}
+.res-head{font:600 15px var(--display);letter-spacing:.08em;text-transform:uppercase;margin:4px 0 0;border-top:1px solid var(--line);padding-top:10px}
+.results{display:flex;flex-direction:column}
+.mv{border-bottom:1px solid var(--line)}
+.mv summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 2px;align-items:center}
+.mv summary::-webkit-details-marker{display:none}
+.mv summary:hover .mv-name{text-decoration:underline}
+.mv-l{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;min-width:0}
+.mv-name{font-weight:600}
+.cat{font:400 12px var(--mono);color:var(--muted)}
+.mv-pct{font:600 15px var(--mono);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.mv-ko{font:400 12px var(--mono);color:var(--muted);grid-column:1/-1;min-height:1em}
+.mv-ko.ohko{color:var(--hp-low);font-weight:600}
+.mv-ko.maybe{color:var(--hp-mid);font-weight:600}
+.hp{position:relative;height:10px;background:var(--track);border-radius:2px;overflow:hidden}
+.mv .hp{grid-column:1/-1}
+.hp i{position:absolute;top:0;bottom:0;left:0}
+.hp .hit{background:color-mix(in srgb,var(--c) 22%,var(--track))}
+.hp .roll{background:repeating-linear-gradient(135deg,var(--c) 0 3px,color-mix(in srgb,var(--c) 35%,var(--track)) 3px 6px)}
+.hp .rem{background:var(--c)}
+.mv-more{padding:2px 2px 10px;display:flex;flex-direction:column;gap:6px;font:400 12.5px/1.5 var(--mono);color:var(--muted)}
+.mv-more p{margin:0;overflow-wrap:anywhere}
+.mv-more .desc{color:var(--ink)}
+.mv-more .btn{align-self:flex-start;font:500 12px var(--body)}
+.other{margin:0;font-size:13px;color:var(--muted)}
+.other b{font-weight:500;color:var(--ink)}
+.empty{padding:14px 2px;color:var(--muted);font-size:14px}
+</style>
+<main class="sides" id="sides"></main>
+
+<style>
+.foot{font-size:12.5px;color:var(--muted);max-width:78ch}
+.foot p{margin:0 0 6px}
+.foot a{color:inherit}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.legend .hp{width:70px;display:inline-block;vertical-align:middle}
+</style>
+<footer class="foot">
+  <p class="legend">
+    <span>Bar is the target's HP after the hit:</span>
+    <span><span class="hp" style="--c:var(--hp-good)"><i class="rem" style="width:100%"></i></span> always left</span>
+    <span><span class="hp" style="--c:var(--hp-good)"><i class="roll" style="width:100%"></i></span> depends on the damage roll</span>
+    <span><span class="hp" style="--c:var(--hp-good)"><i class="hit" style="width:100%"></i></span> always lost</span>
+  </p>
+  <p>Sets are a snapshot of <a href="https://github.com/pkmn/randbats">pkmn/randbats</a> gen9championsrandombattle.json taken 14 Dec 2026. Damage uses @smogon/calc 0.12.0 Champions mechanics, with levels and stats recalculated for the format's Level Clause Mod (11 stat points in every stat unless the set says otherwise, neutral nature). Speed order ignores move priority. Stealth Rock and Spikes count as damage the target takes switching in. With "All roles" selected, each move uses the stat points of the first role that runs it. Pokémon added to Champions after the library's last release are left out of this page, and Choice Band, Choice Specs and Assault Vest are not counted here yet; the Showdown extension handles both.</p>
+</footer>
+
+</div>
+
+<datalist id="monlist"></datalist>
+
+<script src="https://cdn.jsdelivr.net/npm/@smogon/calc@0.12.0/dist/data/production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@smogon/calc@0.12.0/dist/production.min.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (s, r) { return (r || document).querySelector(s); };
+if (!window.calc || !calc.Pokemon || !calc.Generations) {
+  $('#sides').innerHTML = '<div class="empty">The damage library did not load. Check your connection and reload the page.</div>';
+  return;
+}
+var toID = calc.toID;
+// Generation 0 is Champions in @smogon/calc.
+var gen = calc.Generations.get(0);
+
+// The library fixes Champions Pokemon at level 50, but random battles run the Level Clause Mod:
+// each set has its own level and stats follow the mainline formula, where the first stat point
+// is worth 4 EVs and every later one 8 (Showdown, data/mods/champions/scripts.ts statModify).
+// The set's level rides along in the species overrides so it survives the copies the library makes.
+var plainCalcStat = calc.Pokemon.prototype.calcStat;
+calc.Pokemon.prototype.calcStat = function (g, stat) {
+  var lv = this.species.rbLevel;
+  if (g.num !== 0 || !lv) return plainCalcStat.call(this, g, stat);
+  this.level = lv;
+  var base = this.species.baseStats[stat], sp = this.evs[stat] || 0;
+  var core = Math.floor((2 * base + 31 + Math.max(2 * sp - 1, 0)) * lv / 100);
+  if (stat === 'hp') return base === 1 ? 1 : core + lv + 10;
+  return core + 5;
+};
+var STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+var LABEL = {hp: 'HP', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe'};
+var BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe'];
+var TYPE_COLORS = {Normal: '#84897a', Fire: '#d9601f', Water: '#3879c9', Electric: '#a98300', Grass: '#3f8f33', Ice: '#2c96a3', Fighting: '#b0412e', Poison: '#8d4aa8', Ground: '#a07a2c', Flying: '#5f76c8', Psychic: '#d1437a', Bug: '#6f8a14', Rock: '#8a7636', Ghost: '#5f4c96', Dragon: '#5546cf', Dark: '#54463c', Steel: '#5f7686', Fairy: '#c357a6'};
+var WEATHER_BY_ABILITY = {'Drought': 'Sun', 'Drizzle': 'Rain', 'Sand Stream': 'Sand', 'Snow Warning': 'Snow'};
+var TERRAIN_BY_ABILITY = {'Electric Surge': 'Electric', 'Grassy Surge': 'Grassy', 'Psychic Surge': 'Psychic', 'Misty Surge': 'Misty'};
+var TOGGLE_ABILITIES = {'Flash Fire': 'Flash Fire boost active', 'Stakeout': 'Target just switched in', 'Electromorphosis': 'Charged', 'Analytic': 'Moving last', 'Intimidate': 'Intimidate applied', 'Unburden': 'Item used up'};
+var STATUSES = [['', 'Healthy'], ['brn', 'Burned'], ['par', 'Paralyzed'], ['psn', 'Poisoned'], ['tox', 'Badly poisoned'], ['slp', 'Asleep'], ['frz', 'Frozen']];
+var CONDS = [['reflect', 'Reflect'], ['ls', 'Light Screen'], ['veil', 'Aurora Veil'], ['sr', 'Stealth Rock'], ['spikes', 'Spikes'], ['tailwind', 'Tailwind']];
+var SIDE_NAMES = ['Your Pokémon', 'Opponent'];
+
+var sets = new Map();
+var state = null;
+var openRows = [new Set(), new Set()];
+
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+function exists(name) { return !!(name && gen.species.get(toID(name))); }
+function isMega(name) { return /-Mega(-[XYZ])?$/.test(name); }
+
+// The entry a Mega set evolves from, e.g. Charizard-Mega-X -> Charizard, Floette-Mega -> Floette-Eternal.
+function baseOf(name) {
+  if (!isMega(name)) return name;
+  var stripped = name.replace(/-Mega(-[XYZ])?$/, '');
+  if (sets.has(stripped) || !exists(name)) return stripped;
+  var b = gen.species.get(toID(name)).baseSpecies;
+  return b && (sets.has(b) || !exists(stripped)) ? b : stripped;
+}
+function family(name) {
+  var base = baseOf(name), out = [];
+  sets.forEach(function (_, n) { if (baseOf(n) === base) out.push(n); });
+  return out;
+}
+function formeOptions(name) {
+  if (name === 'Aegislash') {
+    return [{v: 'Aegislash-Both', l: 'Blade when attacking, Shield when hit'}, {v: 'Aegislash-Shield', l: 'Shield Forme'}, {v: 'Aegislash-Blade', l: 'Blade Forme'}].filter(function (o) { return exists(o.v); });
+  }
+  var opts = [{v: name, l: isMega(name) ? 'Mega Evolved' : name}];
+  if (isMega(name)) {
+    var b = baseOf(name);
+    if (exists(b)) opts.push({v: b, l: 'Before Mega Evolving'});
+  } else {
+    var sp = gen.species.get(toID(name));
+    ((sp && sp.otherFormes) || []).forEach(function (f) { if (exists(f) && !isMega(f)) opts.push({v: f, l: f}); });
+  }
+  return opts;
+}
+function roleOf(s) { var e = sets.get(s.name); return s.role !== 'all' ? e.roles[s.role] : null; }
+function abilityOptions(s) {
+  var e = sets.get(s.name), role = roleOf(s);
+  if (isMega(s.name) && s.forme === s.name) {
+    var a = gen.species.get(toID(s.forme)).abilities;
+    if (a && a[0]) return [a[0]];
+  }
+  var list = (role && role.abilities) || e.abilities || [];
+  if (!list.length) { var d = gen.species.get(toID(s.forme)).abilities; list = d && d[0] ? [d[0]] : []; }
+  return list;
+}
+function itemOptions(s) {
+  var e = sets.get(s.name), role = roleOf(s);
+  return ((role && role.items) || e.items || []).slice();
+}
+function movePool(s) {
+  var e = sets.get(s.name);
+  if (s.role !== 'all') return e.roles[s.role].moves.map(function (m) { return {name: m, role: s.role}; });
+  var seen = {}, out = [];
+  Object.keys(e.roles).forEach(function (r) {
+    e.roles[r].moves.forEach(function (m) { if (!seen[m]) { seen[m] = 1; out.push({name: m, role: r}); } });
+  });
+  return out;
+}
+function spFor(s, roleName) {
+  var e = sets.get(s.name), sp = {hp: 11, atk: 11, def: 11, spa: 11, spd: 11, spe: 11};
+  var src = roleName ? e.roles[roleName].evs : e.evs;
+  if (!roleName && !src) src = e.roles[Object.keys(e.roles)[0]].evs;
+  Object.assign(sp, src || {});
+  return sp;
+}
+function buildMon(i, roleName) {
+  var s = state.sides[i], e = sets.get(s.name);
+  var p = new calc.Pokemon(gen, s.forme, {
+    overrides: {rbLevel: e.level}, evs: spFor(s, roleName || (s.role !== 'all' ? s.role : null)), nature: 'Serious',
+    ability: s.ability || undefined, item: s.item || undefined, status: s.status || '',
+    boosts: Object.assign({}, s.boosts), abilityOn: !!s.abilityOn, alliesFainted: s.fainted || 0
+  });
+  var max = p.maxHP();
+  p.originalCurHP = s.hp >= 100 ? max : Math.max(1, Math.round(max * s.hp / 100));
+  return p;
+}
+function sideObj(c) {
+  return {isSR: c.sr, spikes: c.spikes, isReflect: c.reflect, isLightScreen: c.ls, isAuroraVeil: c.veil, isTailwind: c.tailwind};
+}
+function buildField(att) {
+  return new calc.Field({
+    gameType: 'Singles', weather: state.weather || undefined, terrain: state.terrain || undefined, isGravity: state.gravity,
+    attackerSide: sideObj(state.sides[att].cond), defenderSide: sideObj(state.sides[1 - att].cond)
+  });
+}
+
+function freshSide(name) {
+  var s = {name: name, role: 'all', forme: name, ability: '', item: '', hp: 100, status: '', boosts: {atk: 0, def: 0, spa: 0, spd: 0, spe: 0},
+    abilityOn: false, fainted: 0, crit: false, cond: {reflect: false, ls: false, veil: false, sr: false, spikes: 0, tailwind: false}};
+  var e = sets.get(name), roles = Object.keys(e.roles);
+  if (roles.length === 1) s.role = roles[0];
+  s.forme = formeOptions(name)[0].v;
+  settle(s);
+  return s;
+}
+// Keep ability and item valid for the current set, role and forme.
+function settle(s) {
+  var ab = abilityOptions(s), it = itemOptions(s);
+  if (ab.indexOf(s.ability) < 0) { s.ability = ab[0] || ''; s.abilityOn = false; }
+  if (s.item !== '' && it.indexOf(s.item) < 0) s.item = it[0] || '';
+  if (s.item === '' && !s.noItem) s.item = it[0] || '';
+}
+function autoField(i) {
+  var ab = state.sides[i].ability;
+  if (WEATHER_BY_ABILITY[ab]) state.weather = WEATHER_BY_ABILITY[ab];
+  if (TERRAIN_BY_ABILITY[ab]) state.terrain = TERRAIN_BY_ABILITY[ab];
+}
+function selectMon(i, name) {
+  var keep = state.sides[i] ? state.sides[i].cond : null;
+  state.sides[i] = freshSide(name);
+  if (keep) state.sides[i].cond = keep;
+  openRows[i].clear();
+  autoField(i);
+  syncSide(i); syncField(); recalc();
+}
+
+/* ---------- markup ---------- */
+function sideMarkup(i) {
+  var conds = CONDS.map(function (c) {
+    return '<button class="tog" type="button" data-cond="' + c[0] + '" aria-pressed="false">' + c[1] + '</button>';
+  }).join('');
+  var boosts = BOOSTS.map(function (b) {
+    return '<div class="boost"><span>' + LABEL[b] + '</span><button type="button" data-boost="' + b + '" data-d="-1" aria-label="Lower ' + LABEL[b] + '">−</button>' +
+      '<output id="boost-' + b + i + '">0</output><button type="button" data-boost="' + b + '" data-d="1" aria-label="Raise ' + LABEL[b] + '">+</button></div>';
+  }).join('');
+  return '<section class="side" data-i="' + i + '" aria-label="' + SIDE_NAMES[i] + '">' +
+    '<div class="side-head"><label class="tag" for="mon' + i + '">' + SIDE_NAMES[i] + '</label>' +
+    '<input class="mon" id="mon' + i + '" type="text" list="monlist" autocomplete="off" spellcheck="false" placeholder="Type a name"></div>' +
+    '<div class="chips" id="family' + i + '"></div>' +
+    '<div class="chips" id="roles' + i + '"></div>' +
+    '<div class="idline" id="id' + i + '"></div>' +
+    '<div class="controls">' +
+      '<label class="wide" id="formewrap' + i + '" for="forme' + i + '">Forme<select id="forme' + i + '"></select></label>' +
+      '<label for="ability' + i + '">Ability<select id="ability' + i + '"></select></label>' +
+      '<label for="item' + i + '">Item<select id="item' + i + '"></select></label>' +
+      '<label for="status' + i + '">Status<select id="status' + i + '">' + STATUSES.map(function (s) { return '<option value="' + s[0] + '">' + s[1] + '</option>'; }).join('') + '</select></label>' +
+      '<label for="hp' + i + '">Current HP %<span class="hprow"><input id="hpr' + i + '" type="range" min="1" max="100" value="100" aria-label="Current HP percent slider"><input id="hp' + i + '" type="number" min="1" max="100" value="100"></span></label>' +
+    '</div>' +
+    '<div class="chips" id="extra' + i + '"></div>' +
+    '<div class="boosts" aria-label="Stat stages">' + boosts + '</div>' +
+    '<div class="chips"><span class="lab">On this side</span>' + conds + '<button class="tog" type="button" data-crit="1" aria-pressed="false">Attacks crit</button></div>' +
+    '<h2 class="res-head" id="reshead' + i + '"></h2>' +
+    '<div class="results" id="res' + i + '"></div>' +
+    '<p class="other" id="other' + i + '"></p>' +
+    '</section>';
+}
+function typeChip(t) { return '<span class="type" style="--t:' + (TYPE_COLORS[t] || '#777') + '">' + esc(t) + '</span>'; }
+function fillSelect(el, opts, value) {
+  el.innerHTML = opts.map(function (o) { return '<option value="' + esc(o.v) + '">' + esc(o.l) + '</option>'; }).join('');
+  el.value = value;
+  el.disabled = opts.length < 2;
+}
+
+/* ---------- sync controls from state ---------- */
+function syncSide(i) {
+  var s = state.sides[i], e = sets.get(s.name), root = $('.side[data-i="' + i + '"]');
+  $('#mon' + i).value = s.name;
+  var fam = family(s.name);
+  $('#family' + i).innerHTML = fam.length < 2 ? '' : '<span class="lab">Possible sets</span>' + fam.map(function (n) {
+    return '<button class="tog" type="button" data-set="' + esc(n) + '" aria-pressed="' + (n === s.name) + '">' + esc(n) + '</button>';
+  }).join('');
+  var roles = Object.keys(e.roles);
+  $('#roles' + i).innerHTML = '<span class="lab">Role</span>' + (roles.length > 1 ? ['all'].concat(roles) : roles).map(function (r) {
+    return '<button class="tog" type="button" data-role="' + esc(r) + '" aria-pressed="' + (r === s.role) + '">' + (r === 'all' ? 'All roles' : esc(r)) + '</button>';
+  }).join('');
+  var fo = formeOptions(s.name);
+  $('#formewrap' + i).hidden = fo.length < 2;
+  $('#formewrap' + i).style.display = fo.length < 2 ? 'none' : '';
+  fillSelect($('#forme' + i), fo, s.forme);
+  fillSelect($('#ability' + i), abilityOptions(s).map(function (a) { return {v: a, l: a}; }), s.ability);
+  fillSelect($('#item' + i), itemOptions(s).map(function (a) { return {v: a, l: a}; }).concat([{v: '', l: 'No item'}]), s.item);
+  $('#status' + i).value = s.status;
+  $('#hp' + i).value = s.hp; $('#hpr' + i).value = s.hp;
+  var extra = '';
+  if (TOGGLE_ABILITIES[s.ability]) extra += '<button class="tog" type="button" data-abon="1" aria-pressed="' + !!s.abilityOn + '">' + TOGGLE_ABILITIES[s.ability] + '</button>';
+  if (s.ability === 'Supreme Overlord') {
+    extra += '<label class="lab" for="fainted' + i + '">Fainted allies</label><select id="fainted' + i + '">' + [0, 1, 2, 3, 4, 5].map(function (n) { return '<option' + (n === s.fainted ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>';
+  }
+  $('#extra' + i).innerHTML = extra;
+  BOOSTS.forEach(function (b) {
+    var o = $('#boost-' + b + i), v = s.boosts[b];
+    o.textContent = (v > 0 ? '+' : '') + v; o.className = v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+  });
+  root.querySelectorAll('[data-cond]').forEach(function (btn) {
+    var k = btn.dataset.cond, v = s.cond[k];
+    btn.setAttribute('aria-pressed', k === 'spikes' ? v > 0 : !!v);
+    if (k === 'spikes') btn.textContent = v > 0 ? 'Spikes ×' + v : 'Spikes';
+  });
+  root.querySelector('[data-crit]').setAttribute('aria-pressed', !!s.crit);
+}
+function syncField() {
+  $('#weather').value = state.weather; $('#terrain').value = state.terrain;
+  $('#trickroom').setAttribute('aria-pressed', !!state.trickRoom);
+  $('#gravity').setAttribute('aria-pressed', !!state.gravity);
+}
+
+/* ---------- calculate and draw results ---------- */
+function calcSide(att) {
+  var s = state.sides[att], field = buildField(att), defender = buildMon(1 - att);
+  return movePool(s).map(function (m) {
+    var attacker = buildMon(att, s.role === 'all' ? m.role : null);
+    var out = {name: m.name};
+    try {
+      var move = new calc.Move(gen, m.name, {ability: attacker.ability, item: attacker.item, species: attacker.name, isCrit: s.crit});
+      var r = calc.calculate(gen, attacker, defender, move, field);
+      out.r = r; out.type = r.move.type; out.category = r.move.category; out.bp = r.move.bp; out.hits = r.move.hits;
+      var range = r.range();
+      out.min = range[0]; out.max = range[1];
+      out.maxHP = r.defender.maxHP(); out.curHP = r.defender.curHP();
+      out.spe = [r.attacker.stats.spe, r.defender.stats.spe];
+      try { out.ko = r.kochance(false).text || ''; } catch (e1) { out.ko = ''; }
+      try { out.desc = r.fullDesc('%', false); } catch (e2) { out.desc = ''; }
+    } catch (err) {
+      out.error = String(err && err.message || err);
+    }
+    return out;
+  });
+}
+function pct(n, d) { return Math.floor(n / d * 1000) / 10; }
+function rollsText(dmg) {
+  if (!Array.isArray(dmg)) return '';
+  if (Array.isArray(dmg[0])) return 'Each hit: ' + dmg[0].join(', ');
+  return 'Rolls: ' + dmg.join(', ');
+}
+function rowMarkup(i, m) {
+  if (m.error) return '<div class="empty">' + esc(m.name) + ': could not be calculated (' + esc(m.error) + ')</div>';
+  var cur = m.curHP, max = m.maxHP;
+  var remMin = Math.max(0, cur - m.max), remMax = Math.max(0, cur - m.min);
+  var w = function (v) { return Math.max(0, Math.min(100, v / max * 100)).toFixed(1) + '%'; };
+  var mid = (remMin + remMax) / 2 / max;
+  var color = mid > 0.5 ? 'var(--hp-good)' : mid > 0.2 ? 'var(--hp-mid)' : 'var(--hp-low)';
+  var pctText = m.max === 0 ? 'No damage' : pct(m.min, max).toFixed(1) + ' – ' + pct(m.max, max).toFixed(1) + '%';
+  var ko = m.ko, koClass = '';
+  if (/guaranteed OHKO/.test(ko)) koClass = ' ohko'; else if (/OHKO/.test(ko)) koClass = ' maybe';
+  var cat = (m.category === 'Physical' ? 'Phys' : 'Spec') + (m.bp ? ' ' + m.bp : '') + (m.hits > 1 ? ' ×' + m.hits : '');
+  return '<details class="mv" data-move="' + esc(m.name) + '"' + (openRows[i].has(m.name) ? ' open' : '') + '><summary>' +
+    '<span class="mv-l"><span class="mv-name">' + esc(m.name) + '</span>' + typeChip(m.type) + '<span class="cat">' + cat + '</span></span>' +
+    '<span class="mv-pct">' + pctText + '</span>' +
+    '<span class="hp" style="--c:' + color + '" role="img" aria-label="Target keeps ' + pct(remMin, max) + ' to ' + pct(remMax, max) + ' percent HP">' +
+      '<i class="hit" style="width:' + w(cur) + '"></i><i class="roll" style="width:' + w(remMax) + '"></i><i class="rem" style="width:' + w(remMin) + '"></i></span>' +
+    '<span class="mv-ko' + koClass + '">' + esc(ko || (m.max === 0 ? 'immune or blocked' : '')) + '</span>' +
+    '</summary><div class="mv-more"><p class="desc">' + esc(m.desc) + '</p>' +
+    (m.max > 0 ? '<p>' + esc(rollsText(m.r.damage)) + ' (target has ' + cur + '/' + max + ' HP)</p>' : '') +
+    '<button class="btn" type="button" data-copy="' + esc(m.desc) + '">Copy result</button></div></details>';
+}
+function drawSide(i, rows) {
+  var s = state.sides[i], o = state.sides[1 - i];
+  var mon = buildMon(i);
+  $('#id' + i).innerHTML = '<b>Lv ' + mon.level + '</b>' + mon.types.map(typeChip).join('') +
+    '<span>' + STATS.map(function (st) { return LABEL[st] + ' <b>' + mon.rawStats[st] + '</b>'; }).join(' · ') + '</span>';
+  $('#reshead' + i).textContent = s.name + ' attacking ' + o.name;
+  var dmg = rows.filter(function (m) { return m.error || m.category !== 'Status'; });
+  dmg.sort(function (a, b) { return (b.max || 0) - (a.max || 0); });
+  var status = rows.filter(function (m) { return !m.error && m.category === 'Status'; });
+  $('#res' + i).innerHTML = dmg.length ? dmg.map(function (m) { return rowMarkup(i, m); }).join('') : '<div class="empty">No damaging moves in this set.</div>';
+  $('#other' + i).innerHTML = status.length ? 'Status moves it can run: <b>' + status.map(function (m) { return esc(m.name); }).join(', ') + '</b>' : '';
+}
+function drawMatchup(rows0) {
+  var a = state.sides[0], b = state.sides[1], ea = sets.get(a.name), eb = sets.get(b.name);
+  $('#mu-names').innerHTML = '<span>' + esc(a.name) + ' <small>Lv ' + ea.level + '</small></span><span class="vs">vs</span><span>' + esc(b.name) + ' <small>Lv ' + eb.level + '</small></span>';
+  var ok = rows0.filter(function (m) { return m.spe; })[0], text = '';
+  if (ok) {
+    var sa = ok.spe[0], sb = ok.spe[1];
+    if (sa === sb) text = 'Speed tie at ' + sa;
+    else {
+      var first = (sa > sb) !== !!state.trickRoom ? a.name : b.name;
+      text = first + ' moves first · ' + sa + ' vs ' + sb + ' Spe' + (state.trickRoom ? ' in Trick Room' : '');
+    }
+  }
+  $('#speed').textContent = text;
+}
+function recalc() {
+  var r0 = calcSide(0), r1 = calcSide(1);
+  drawMatchup(r0); drawSide(0, r0); drawSide(1, r1);
+}
+
+/* ---------- events ---------- */
+function matchName(v) {
+  v = v.trim(); if (!v) return null;
+  if (sets.has(v)) return v;
+  var id = toID(v), exact = null, starts = [];
+  sets.forEach(function (_, n) { var nid = toID(n); if (nid === id) exact = n; else if (nid.indexOf(id) === 0) starts.push(n); });
+  return exact || (starts.length ? starts[0] : null);
+}
+function wire() {
+  var sides = $('#sides');
+  sides.addEventListener('input', function (ev) {
+    var t = ev.target, side = t.closest('.side'); if (!side) return;
+    var i = +side.dataset.i, s = state.sides[i];
+    if (t.classList.contains('mon')) {
+      if (sets.has(t.value) && t.value !== s.name && ev.inputType !== 'insertText' && ev.inputType !== 'deleteContentBackward') selectMon(i, t.value);
+      return;
+    }
+    if (t.id === 'hp' + i || t.id === 'hpr' + i) {
+      var v = Math.max(1, Math.min(100, Math.round(+t.value || 0)));
+      s.hp = v || 1;
+      if (t.id === 'hpr' + i) $('#hp' + i).value = s.hp; else $('#hpr' + i).value = s.hp;
+      recalc();
+    }
+  });
+  sides.addEventListener('change', function (ev) {
+    var t = ev.target, side = t.closest('.side'); if (!side) return;
+    var i = +side.dataset.i, s = state.sides[i];
+    if (t.classList.contains('mon')) {
+      var n = matchName(t.value);
+      if (n && n !== s.name) selectMon(i, n); else t.value = s.name;
+      return;
+    }
+    if (t.id === 'forme' + i) { s.forme = t.value; settle(s); autoField(i); }
+    else if (t.id === 'ability' + i) { s.ability = t.value; s.abilityOn = false; autoField(i); }
+    else if (t.id === 'item' + i) { s.item = t.value; s.noItem = t.value === ''; }
+    else if (t.id === 'status' + i) s.status = t.value;
+    else if (t.id === 'fainted' + i) s.fainted = +t.value;
+    else if (t.id === 'hp' + i) { t.value = s.hp; return; }
+    else return;
+    syncSide(i); syncField(); recalc();
+  });
+  sides.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter' && ev.target.classList.contains('mon')) ev.target.blur();
+  });
+  sides.addEventListener('focusin', function (ev) { if (ev.target.classList.contains('mon')) ev.target.select(); });
+  sides.addEventListener('click', function (ev) {
+    var t = ev.target.closest('button'); if (!t) return;
+    var side = t.closest('.side'), i = +side.dataset.i, s = state.sides[i], d = t.dataset;
+    if (d.copy !== undefined) {
+      try { navigator.clipboard.writeText(d.copy).then(function () { t.textContent = 'Copied'; }, function () { t.textContent = 'Copy blocked here'; }); }
+      catch (e) { t.textContent = 'Copy blocked here'; }
+      return;
+    }
+    if (d.set) { selectMon(i, d.set); return; }
+    if (d.role) { s.role = d.role; settle(s); autoField(i); }
+    else if (d.boost) s.boosts[d.boost] = Math.max(-6, Math.min(6, s.boosts[d.boost] + (+d.d)));
+    else if (d.cond) { if (d.cond === 'spikes') s.cond.spikes = (s.cond.spikes + 1) % 4; else s.cond[d.cond] = !s.cond[d.cond]; }
+    else if (d.crit) s.crit = !s.crit;
+    else if (d.abon) s.abilityOn = !s.abilityOn;
+    else return;
+    syncSide(i); syncField(); recalc();
+  });
+  sides.addEventListener('toggle', function (ev) {
+    var d = ev.target; if (!d.classList || !d.classList.contains('mv')) return;
+    var i = +d.closest('.side').dataset.i;
+    if (d.open) openRows[i].add(d.dataset.move); else openRows[i].delete(d.dataset.move);
+  }, true);
+  $('#weather').addEventListener('change', function () { state.weather = this.value; recalc(); });
+  $('#terrain').addEventListener('change', function () { state.terrain = this.value; recalc(); });
+  $('#trickroom').addEventListener('click', function () { state.trickRoom = !state.trickRoom; syncField(); recalc(); });
+  $('#gravity').addEventListener('click', function () { state.gravity = !state.gravity; syncField(); recalc(); });
+  $('#swap').addEventListener('click', function () {
+    state.sides.reverse(); openRows.reverse();
+    syncSide(0); syncSide(1); recalc();
+  });
+}
+
+function start(saved) {
+  $('#sides').innerHTML = sideMarkup(0) + sideMarkup(1);
+  fetch('sets.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (rows) {
+    rows.forEach(function (row) { if (row.name === 'Aegislash' || exists(row.name)) sets.set(row.name, row); });
+    $('#monlist').innerHTML = Array.from(sets.keys()).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+    var ok = saved && saved.sides && saved.sides.length === 2 && saved.sides.every(function (s) { return s && sets.has(s.name); });
+    if (ok) state = saved;
+    else {
+      state = {weather: '', terrain: '', gravity: false, trickRoom: false, sides: []};
+      state.sides = [freshSide(sets.has('Garchomp') ? 'Garchomp' : sets.keys().next().value), freshSide(sets.has('Charizard') ? 'Charizard' : sets.keys().next().value)];
+    }
+    wire(); syncSide(0); syncSide(1); syncField(); recalc();
+  }).catch(function (err) {
+    $('#sides').innerHTML = '<div class="empty">The sets file did not load (' + esc(err.message) + '). Reload the page to try again.</div>';
+  });
+}
+var hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(function () { return state; });
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
