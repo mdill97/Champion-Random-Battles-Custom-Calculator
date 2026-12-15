@@ -56,13 +56,50 @@ function dex(kind, idOrName) {
 function speciesData(name) { const d = dex('species', name); return d ? d.data : null; }
 function exists(name) { return !!speciesData(name); }
 function isMega(name) { return /-Mega(-[XYZ])?$/.test(name); }
+let allMoves = [];
+let setInfo = {count: 0, skipped: [], unknown: {moves: [], items: [], abilities: []}};
 function loadSets(rows) {
   const next = new Map();
+  // Anything the bundled calc library has never heard of, so the panel can say so instead of
+  // quietly leaving it out.
+  const skipped = [], moves = new Set(), items = new Set(), abilities = new Set();
   (rows || []).forEach(row => {
-    if (row && row.name && row.roles && (row.name === 'Aegislash' || exists(row.name))) next.set(row.name, row);
+    if (!row || !row.name || !row.roles) return;
+    if (row.name !== 'Aegislash' && !exists(row.name)) { skipped.push(row.name); return; }
+    next.set(row.name, row);
+    (row.items || []).forEach(x => { if (!dex('items', x)) items.add(x); });
+    (row.abilities || []).forEach(x => { if (!dex('abilities', x)) abilities.add(x); });
+    Object.values(row.roles).forEach(role => {
+      (role.moves || []).forEach(x => { if (!dex('moves', x)) moves.add(x); });
+      (role.items || []).forEach(x => { if (!dex('items', x)) items.add(x); });
+      (role.abilities || []).forEach(x => { if (!dex('abilities', x)) abilities.add(x); });
+    });
   });
-  if (next.size) sets = next;
+  if (!next.size) return 0;
+  sets = next;
+  setInfo = {count: sets.size, skipped, unknown: {moves: [...moves], items: [...items], abilities: [...abilities]}};
+  const every = new Set();
+  sets.forEach(row => Object.values(row.roles).forEach(role => (role.moves || []).forEach(x => every.add(x))));
+  allMoves = [...every].sort();
   return sets.size;
+}
+// What changed between two copies of the sets. Key order is ignored, because upstream does not
+// keep roles in a fixed order.
+function stable(v) {
+  if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+function diffSets(before, after) {
+  const A = new Map((before || []).map(r => [r.name, r])), B = new Map((after || []).map(r => [r.name, r]));
+  const out = {added: [], removed: [], changed: 0, levels: 0};
+  B.forEach((row, name) => {
+    const old = A.get(name);
+    if (!old) { out.added.push(name); return; }
+    if (stable(old) !== stable(row)) { out.changed++; if (old.level !== row.level) out.levels++; }
+  });
+  A.forEach((_, name) => { if (!B.has(name)) out.removed.push(name); });
+  return out;
 }
 // Accepts either the page's array form or the pkmn/randbats object form.
 function normalizeSets(data) {
@@ -145,7 +182,14 @@ function rolesMatching(entry, moves, item, ability) {
 function uniq(list) { return list.filter((x, i) => x && list.indexOf(x) === i); }
 
 // Everything we can say about a Pokemon whose set we cannot see.
-function hiddenModel(mon, override) {
+// A Pokemon that can Mega Evolve but has not done so yet is calculated in its base forme, which is
+// what is actually on the field. ctx.forme: 'mega' or 'base' when you picked one in the panel.
+function wantsMega(megaSet, megaNow, ctx) {
+  if (!megaSet) return false;
+  if (megaNow) return true;
+  return !!(ctx && ctx.forme === 'mega');
+}
+function hiddenModel(mon, override, ctx) {
   override = override || {};
   const cands = candidates(mon);
   if (!cands.length) return null;
@@ -153,9 +197,10 @@ function hiddenModel(mon, override) {
   const entry = sets.get(setName);
   const megaSet = isMega(setName);
   const megaNow = megaSet && isMega(mon.speciesForme || '');
+  const useMega = wantsMega(megaSet, megaNow, ctx);
   const revealed = uniq((mon.moveTrack || []).filter(n => n && n.charAt(0) !== '*').map(moveName));
   const itemSeen = itemName(mon.item), itemLost = !itemSeen && !!mon.prevItem;
-  const abilitySeen = megaSet ? '' : abilityName(mon.ability || mon.baseAbility);
+  const abilitySeen = megaNow ? '' : abilityName(mon.ability || mon.baseAbility);   // before evolving, what is seen is the base ability
   const match = rolesMatching(entry, revealed, itemSeen || itemName(mon.prevItem), abilitySeen);
   const roles = match.roles.includes(override.role) ? [override.role] : match.roles;
 
@@ -167,24 +212,28 @@ function hiddenModel(mon, override) {
       if (n && !moves.some(x => x.name === n)) moves.push({name: n, role: r, revealed: false});
     }));
   }
-  const items = uniq([].concat(...roles.map(r => entry.roles[r].items || entry.items || [])).map(itemName));
-  const abilities = megaSet ? [megaAbility(setName)] : uniq([].concat(...roles.map(r => entry.roles[r].abilities || entry.abilities || [])).map(abilityName));
+  // Upstream lists roles in no fixed order, so sort the possible items by the set's own item list.
+  // Otherwise the default guess, and every number that depends on it, could change between updates.
+  const order = (entry.items || []).map(itemName);
+  const rank = x => { const i = order.indexOf(x); return i < 0 ? order.length : i; };
+  const items = uniq([].concat(...roles.map(r => entry.roles[r].items || entry.items || [])).map(itemName)).sort((x, y) => rank(x) - rank(y));
+  const abilities = useMega ? [megaAbility(setName)] : uniq([].concat(...roles.map(r => entry.roles[r].abilities || entry.abilities || [])).map(abilityName));
   let item = itemSeen;
   if (!itemSeen && !itemLost) item = items.includes(override.item) || override.item === '' ? override.item : (items[0] || '');
-  let ability = megaSet ? megaAbility(setName) : abilitySeen;
+  let ability = useMega ? megaAbility(setName) : abilitySeen;
   if (!ability) ability = abilities.includes(override.ability) ? override.ability : (abilities[0] || '');
 
   return {
-    hidden: true, setName, entry, candidates: cands, megaSet, megaNow,
+    hidden: true, setName, entry, candidates: cands, megaSet, megaNow, useMega,
     roles, fitRoles: match.roles, allRoles: Object.keys(entry.roles), roleLocked: roles.length === 1 && override.role === roles[0], rolesExact: match.exact,
     moves, items, abilities, item, ability,
-    itemKnown: !!itemSeen, itemLost, abilityKnown: megaSet || !!abilitySeen,
+    itemKnown: !!itemSeen, itemLost, abilityKnown: useMega || !!abilitySeen,
     defaultRole: roles[0]
   };
 }
 
 // Your own Pokemon: the server tells us the exact moves, item and ability.
-function ownModel(mon, server) {
+function ownModel(mon, server, ctx) {
   const item = itemName(server.item);
   const start = resolveSetName(mon.speciesForme) || resolveSetName(mon.baseForme) || resolveSetName(server.speciesForme);
   if (!start) return null;
@@ -198,15 +247,17 @@ function ownModel(mon, server) {
   }
   const entry = sets.get(setName);
   const megaSet = isMega(setName);
+  const megaNow = megaSet && isMega(mon.speciesForme || '');
+  const useMega = wantsMega(megaSet, megaNow, ctx);
   const moves = uniq((server.moves || []).map(moveName));
   const match = rolesMatching(entry, moves, '', '');
   const role = match.roles[0];
   return {
-    hidden: false, setName, entry, candidates: [setName], megaSet, megaNow: megaSet && isMega(mon.speciesForme || ''),
+    hidden: false, setName, entry, candidates: [setName], megaSet, megaNow, useMega,
     roles: [role], allRoles: Object.keys(entry.roles), rolesExact: match.exact,
     moves: moves.map(m => ({name: m, role, revealed: true})),
     items: [item], abilities: [], item,
-    ability: megaSet ? megaAbility(setName) : abilityName(server.ability || server.baseAbility),
+    ability: useMega ? megaAbility(setName) : abilityName(megaNow ? server.baseAbility : (server.ability || server.baseAbility)),
     itemKnown: true, itemLost: false, abilityKnown: true, defaultRole: role
   };
 }
@@ -219,7 +270,10 @@ function calcForme(model, mon, attacking) {
     if (exists('Aegislash-Both')) return 'Aegislash-Both';
     return attacking ? 'Aegislash-Blade' : 'Aegislash-Shield';
   }
-  if (model.megaSet) return model.setName;          // assume it Mega Evolves before anything lands
+  if (model.megaSet) {
+    if (model.useMega) return model.setName;        // it Mega Evolves before anything lands
+    return exists(cur) && !isMega(cur) ? cur : baseOf(model.setName);
+  }
   if (exists(cur) && resolveSetName(cur) === model.setName) return cur;   // Palafin-Hero, Mimikyu-Busted...
   return model.setName;
 }
@@ -253,26 +307,48 @@ function buildMon(model, mon, side, roleName, attacking) {
     abilityOn: (mon.volatiles || []).includes('flashfire'),
     alliesFainted: Math.min(5, (side && side.faintCounter) || 0)
   });
+  p.crcHits = Math.max(0, Number(mon.timesAttacked) || 0);                     // hits taken, as Showdown counts them
   const max = p.maxHP();
+  if (mon.fainted || !(mon.hp > 0)) { p.originalCurHP = max; return p; }      // a fainted Pokemon is shown at full HP
   const ratio = mon.maxhp > 0 ? mon.hp / mon.maxhp : 1;
   p.originalCurHP = mon.maxhp === max ? Math.max(1, Math.min(max, mon.hp)) : Math.max(1, Math.min(max, Math.round(max * ratio)));
   return p;
 }
 
-function sideObj(side) {
-  const c = (side && side.conditions) || {};
-  // Hazards are left out on purpose: a Pokemon already on the field has taken that damage.
-  return {isReflect: !!c.reflect, isLightScreen: !!c.lightscreen, isAuroraVeil: !!c.auroraveil, isTailwind: !!c.tailwind};
+const SCREENS = ['reflect', 'lightscreen', 'auroraveil'];
+function screenOn(side, key, ov) {
+  const real = !!((side && side.conditions) || {})[key];
+  return ov && ov[key] !== undefined ? !!ov[key] : real;
 }
-function fieldFor(snap, attSide, defSide, extraWeather) {
+function sideObj(side, incoming, ov) {
+  const c = (side && side.conditions) || {};
+  const out = {isReflect: screenOn(side, 'reflect', ov), isLightScreen: screenOn(side, 'lightscreen', ov), isAuroraVeil: screenOn(side, 'auroraveil', ov), isTailwind: !!c.tailwind};
+  // A Pokemon already on the field has taken its hazard damage. One you are thinking of
+  // bringing in has not, so hazards count for it.
+  if (incoming) { out.isSR = !!c.stealthrock; out.spikes = Math.max(0, Math.min(3, c.spikes || 0)); }
+  return out;
+}
+// What the battle says the weather and terrain are, and what the panel should use instead if
+// you picked something by hand (fo.weather / fo.terrain: undefined = follow the battle, '' = none).
+function fieldState(snap, extraWeather, fo) {
+  fo = fo || {};
   const pw = (snap.pseudoWeather || []).map(n => toID(n));
   const terrainId = pw.find(n => TERRAIN[n]);
+  const battleWeather = WEATHER[toID(snap.weather || '')] || extraWeather || '';
+  const battleTerrain = terrainId ? TERRAIN[terrainId] : '';
+  return {
+    pw, battleWeather, battleTerrain,
+    weather: fo.weather !== undefined ? fo.weather : battleWeather, weatherAuto: fo.weather === undefined,
+    terrain: fo.terrain !== undefined ? fo.terrain : battleTerrain, terrainAuto: fo.terrain === undefined
+  };
+}
+function fieldFor(fs, attSide, defSide, attIncoming, defIncoming, attOv, defOv) {
   return new calc.Field({
     gameType: 'Singles',
-    weather: WEATHER[toID(snap.weather || '')] || extraWeather || undefined,
-    terrain: terrainId ? TERRAIN[terrainId] : undefined,
-    isGravity: pw.includes('gravity'),
-    attackerSide: sideObj(attSide), defenderSide: sideObj(defSide)
+    weather: fs.weather || undefined,
+    terrain: fs.terrain || undefined,
+    isGravity: fs.pw.includes('gravity'),
+    attackerSide: sideObj(attSide, attIncoming, attOv), defenderSide: sideObj(defSide, defIncoming, defOv)
   });
 }
 
@@ -285,6 +361,9 @@ function moveOverrides(name, attacker) {
   let power = data.basePower || 0, changed = false;
   const lacksAbility = attacker.ability && !gen.abilities.get(toID(attacker.ability));
   if (!found.native && name === 'Dragon Energy') { power = Math.max(1, Math.floor(150 * attacker.curHP() / attacker.maxHP())); changed = true; }
+  // Rage Fist grows by 50 for every hit taken, up to 350. The library has no rule for it. The count
+  // comes from Showdown's client, which in Champions resets it when the Pokemon switches out.
+  if (name === 'Rage Fist' && attacker.crcHits > 0) { power = Math.min(350, 50 + 50 * attacker.crcHits); changed = true; }
   if (lacksAbility && power) {
     if (attacker.ability === 'Toxic Boost' && data.category === 'Physical' && (attacker.status === 'psn' || attacker.status === 'tox')) { power *= 2; changed = true; }
     if (attacker.ability === "Dragon's Maw" && data.type === 'Dragon') { power = Math.round(power * 1.5); changed = true; }
@@ -293,10 +372,10 @@ function moveOverrides(name, attacker) {
   if (found.native && !changed) return undefined;
   return Object.assign({}, found.native ? {} : data, changed ? {basePower: power} : {});
 }
-function runMove(attacker, defender, move, field) {
+function runMove(attacker, defender, move, field, crit) {
   const out = {name: move.name, revealed: !!move.revealed};
   try {
-    const m = new calc.Move(gen, move.name, {ability: attacker.ability, item: attacker.item, species: attacker.name, overrides: moveOverrides(move.name, attacker)});
+    const m = new calc.Move(gen, move.name, {ability: attacker.ability, item: attacker.item, species: attacker.name, isCrit: !!crit, overrides: moveOverrides(move.name, attacker)});
     const r = calc.calculate(gen, attacker, defender, m, field);
     const range = r.range();
     out.type = r.move.type; out.category = r.move.category; out.bp = r.move.bp; out.hits = r.move.hits;
@@ -313,6 +392,14 @@ function runMove(attacker, defender, move, field) {
   }
   return out;
 }
+// PP left and full PP for one move: the server's own count for your Pokemon on the field, then
+// Showdown's running count of PP used, then full PP for a move that has not been used yet.
+function ppOf(snap, mon, server, name) {
+  const id = toID(name);
+  const pair = x => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[1] > 0 ? {left: Math.max(0, Math.min(x[1], x[0])), max: x[1]} : null;
+  const full = snap.ppMax && Number(snap.ppMax[id]);
+  return pair(server && server.pp && server.pp[id]) || pair(mon && mon.pp && mon.pp[id]) || (full > 0 ? {left: full, max: full} : null);
+}
 function sortMoves(rows) {
   const dmg = rows.filter(m => m.error || m.category !== 'Status').sort((a, b) => (b.max || 0) - (a.max || 0));
   const status = rows.filter(m => !m.error && m.category === 'Status');
@@ -327,32 +414,119 @@ function supported(snap) {
   return /gen9championsrandombattle/.test(id) || (/champions/.test(tier) && /random battle/.test(tier));
 }
 
-// snapshot (from bridge.js) + your manual choices for the opponent -> everything the panel shows.
-function compute(snap, override) {
+function keyOf(m) { return m.ident || m.name || m.speciesForme; }
+function alive(c) { return !!c && !c.mon.fainted && c.mon.hp > 0; }
+
+// Both teams as far as they are known. Your side comes from the server (all six, exact HP,
+// moves and items); the other side is whatever has been sent out so far.
+function roster(snap) {
+  const youSide = snap.you || {}, oppSide = snap.opp || {};
+  const youSeen = youSide.team && youSide.team.length ? youSide.team : (youSide.active ? [youSide.active] : []);
+  const oppSeen = oppSide.team && oppSide.team.length ? oppSide.team : (oppSide.active ? [oppSide.active] : []);
+  const fromBattle = m => ({key: keyOf(m), mon: m, server: null, active: m.active || (m === youSide.active) || (m === oppSide.active)});
+  let you;
+  const mine = (snap.my || []).filter(Boolean);
+  if (mine.length) {
+    you = mine.map(sv => {
+      const seen = youSeen.find(m => (sv.ident && m.ident === sv.ident) || (!sv.ident && m.baseForme === sv.speciesForme)) ||
+        (sv.active && youSide.active ? youSide.active : null);
+      const mon = Object.assign({
+        ident: sv.ident, name: sv.name || sv.speciesForme, speciesForme: sv.speciesForme, baseForme: sv.speciesForme,
+        level: sv.level, status: sv.status === '???' ? '' : (sv.status || ''), boosts: {}, moveTrack: [], item: '', prevItem: '',
+        ability: '', baseAbility: '', volatiles: [], icon: sv.icon
+      }, seen || {}, {hp: sv.hp, maxhp: sv.maxhp, fainted: !!sv.fainted || !(sv.hp > 0)});
+      if (!mon.level) mon.level = sv.level;
+      if (!mon.icon) mon.icon = sv.icon;
+      return {key: keyOf(mon), mon, server: sv, active: !!sv.active};
+    });
+  } else {
+    you = youSeen.map(fromBattle);
+  }
+  return {you, opp: oppSeen.map(fromBattle), oppUnseen: Math.max(0, (oppSide.total || 6) - oppSeen.length), youUnseen: mine.length ? 0 : Math.max(0, (youSide.total || 6) - youSeen.length)};
+}
+// A Pokemon you clicked is shown even if it has fainted. Left alone, the view follows whatever
+// is on the field and still standing.
+function choose(list, wanted) {
+  const picked = wanted && list.find(c => c.key === wanted);
+  return picked || list.find(c => c.active && alive(c)) || null;
+}
+function teamView(list, chosen) {
+  return list.map(c => ({
+    key: c.key, name: c.mon.speciesForme || c.mon.name, icon: c.mon.icon || '',
+    hp: c.mon.maxhp > 0 ? Math.max(0, Math.min(100, Math.round(c.mon.hp / c.mon.maxhp * 100))) : 0,
+    fainted: !alive(c), active: !!c.active, selected: !!chosen && c.key === chosen.key
+  }));
+}
+
+// Values changed by hand in the panel for one Pokemon: stat stages, HP percent and status.
+// Returns the Pokemon as the calculation should see it, plus what the battle really says, so the
+// panel can show which values are yours and drop them once the real ones change.
+function applyEdits(mon, e) {
+  e = e || {};
+  const real = {boosts: {}, hpPct: mon.fainted || !(mon.hp > 0) || !(mon.maxhp > 0) ? 100 : Math.max(1, Math.round(mon.hp / mon.maxhp * 100)), status: STATUSES.includes(mon.status) ? mon.status : ''};
+  BOOSTS.forEach(b => { real.boosts[b] = Math.max(-6, Math.min(6, (mon.boosts && mon.boosts[b]) || 0)); });
+  const out = Object.assign({}, mon, {boosts: Object.assign({}, real.boosts)});
+  const manual = {boosts: {}, hp: false, status: false};
+  BOOSTS.forEach(b => {
+    if (e.boosts && typeof e.boosts[b] === 'number') { out.boosts[b] = Math.max(-6, Math.min(6, Math.round(e.boosts[b]))); manual.boosts[b] = true; }
+  });
+  if (typeof e.status === 'string') { out.status = e.status; manual.status = true; }
+  if (typeof e.hp === 'number') { out.hp = Math.max(1, Math.min(100, Math.round(e.hp))); out.maxhp = 100; out.fainted = false; manual.hp = true; }
+  return {
+    mon: out, real, manual,
+    now: {boosts: out.boosts, hpPct: manual.hp ? out.hp : real.hpPct, status: STATUSES.includes(out.status) ? out.status : ''}
+  };
+}
+
+// snapshot (from bridge.js) + what you clicked in the panel -> everything the panel shows.
+// opts: {pick: {you, opp} team keys to view instead of the active Pokemon,
+//        crit: {you, opp} treat that side's attacks as critical hits,
+//        formes: {key: 'mega' | 'base'} for a Pokemon that could still Mega Evolve,
+//        field: {weather, terrain, you: {reflect, lightscreen, auroraveil}, opp: {...}} set by hand,
+//        edits: {key: {boosts: {atk..spe}, hp, status}} stat stages, HP percent and status set by hand,
+//        overrides: {key: {set, role, item, ability}} your guesses for hidden sets}
+function compute(snap, opts) {
+  opts = opts || {};
   if (!supported(snap)) return {state: 'unsupported'};
   const youSide = snap.you, oppSide = snap.opp;
-  const a = youSide && youSide.active, b = oppSide && oppSide.active;
-  if (!a || !b || a.fainted || b.fainted || !(a.hp > 0) || !(b.hp > 0)) return {state: 'waiting', turn: snap.turn, ended: snap.ended};
+  const teams = roster(snap);
+  const pick = opts.pick || {}, crit = opts.crit || {};
+  const A = choose(teams.you, pick.you), B = choose(teams.opp, pick.opp);
+  const view = {
+    turn: snap.turn, ended: snap.ended,
+    teams: {you: teamView(teams.you, A), opp: teamView(teams.opp, B), youUnseen: teams.youUnseen, oppUnseen: teams.oppUnseen},
+    activeKeys: {you: (teams.you.find(c => c.active) || {}).key || '', opp: (teams.opp.find(c => c.active) || {}).key || ''}
+  };
+  if (!A || !B) return Object.assign(view, {state: 'waiting'});
+  const oppKey = (snap.roomid || '') + '|' + B.key, youKey = (snap.roomid || '') + '|' + A.key;
+  const editA = applyEdits(A.mon, (opts.edits || {})[youKey]), editB = applyEdits(B.mon, (opts.edits || {})[oppKey]);
+  const a = editA.mon, b = editB.mon;
+  const override = (opts.overrides || {})[oppKey] || {};
+  const ctxYou = {forme: (opts.formes || {})[youKey]};
+  const ctxOpp = {forme: (opts.formes || {})[oppKey]};
 
-  const server = (snap.my || []).find(p => p && p.active);
-  const you = server ? ownModel(a, server) : hiddenModel(a, {});
-  const opp = hiddenModel(b, override);
-  if (!you || !opp) return {state: 'unknown', missing: !you ? a.speciesForme : b.speciesForme, turn: snap.turn};
+  const you = A.server ? ownModel(a, A.server, ctxYou) : hiddenModel(a, (opts.overrides || {})[youKey] || {}, ctxYou);
+  const opp = hiddenModel(b, override, ctxOpp);
+  if (!you || !opp) return Object.assign(view, {state: 'unknown', missing: !you ? a.speciesForme : b.speciesForme});
 
   // A Mega that has not evolved yet will bring its weather with it.
   let extraWeather;
-  [you, opp].forEach(m => { if (m.megaSet && !m.megaNow && WEATHER_BY_ABILITY[m.ability]) extraWeather = WEATHER_BY_ABILITY[m.ability]; });
+  [you, opp].forEach(m => { if (m.useMega && !m.megaNow && WEATHER_BY_ABILITY[m.ability]) extraWeather = WEATHER_BY_ABILITY[m.ability]; });
 
-  const fieldYou = fieldFor(snap, youSide, oppSide, extraWeather), fieldOpp = fieldFor(snap, oppSide, youSide, extraWeather);
+  const fo = opts.field || {};
+  const fs = fieldState(snap, extraWeather, fo);
+  const fieldYou = fieldFor(fs, youSide, oppSide, !A.active, !B.active, fo.you, fo.opp);
+  const fieldOpp = fieldFor(fs, oppSide, youSide, !B.active, !A.active, fo.opp, fo.you);
+  const screens = (side, ov) => SCREENS.map(k => ({key: k, on: screenOn(side, k, ov), auto: !(ov && ov[k] !== undefined)}));
+  const adjust = (built, edit) => ({types: built.types.slice(), stats: Object.assign({}, built.rawStats), sp: Object.assign({}, built.evs), boosts: edit.now.boosts, hpPct: edit.now.hpPct, status: edit.now.status, manual: edit.manual, real: edit.real});
   const oppDef = buildMon(opp, b, oppSide, opp.defaultRole, false);
   const youDef = buildMon(you, a, youSide, you.defaultRole, false);
 
-  const yourRows = you.moves.map(m => runMove(buildMon(you, a, youSide, m.role, true), oppDef, m, fieldYou));
-  const oppRows = opp.moves.map(m => runMove(buildMon(opp, b, oppSide, m.role, true), youDef, m, fieldOpp));
+  const yourRows = you.moves.map(m => Object.assign(runMove(buildMon(you, a, youSide, m.role, true), oppDef, m, fieldYou, crit.you), {pp: ppOf(snap, a, A.server, m.name)}));
+  const oppRows = opp.moves.map(m => Object.assign(runMove(buildMon(opp, b, oppSide, m.role, true), youDef, m, fieldOpp, crit.opp), {pp: ppOf(snap, b, null, m.name)}));
 
   // Speed, including the Choice Scarf the opponent might be hiding.
-  const pw = (snap.pseudoWeather || []).map(n => toID(n));
-  const trickRoom = pw.includes('trickroom');
+  const trickRoom = fs.pw.includes('trickroom');
   let speed = null;
   const mine = yourRows.find(r => r.spe), theirs = oppRows.find(r => r.spe);
   if (mine) speed = {you: mine.spe[0], opp: mine.spe[1], trickRoom};
@@ -363,12 +537,19 @@ function compute(snap, override) {
     if (p2.spe) speed.oppScarf = p2.spe[0];
   }
 
-  return {
-    state: 'ok', turn: snap.turn, ended: snap.ended, isPlayer: !!server,
-    oppKey: (snap.roomid || '') + '|' + (b.ident || b.name || b.speciesForme),
-    you: {name: a.speciesForme, level: a.level, setName: you.setName, item: you.item, ability: you.ability, moves: sortMoves(yourRows)},
+  return Object.assign(view, {
+    state: 'ok', isPlayer: !!A.server, oppKey, youKey,
+    field: {
+      weather: fs.weather, weatherAuto: fs.weatherAuto, battleWeather: fs.battleWeather,
+      terrain: fs.terrain, terrainAuto: fs.terrainAuto, battleTerrain: fs.battleTerrain,
+      screens: {you: screens(youSide, fo.you), opp: screens(oppSide, fo.opp)}
+    },
+    you: {name: a.speciesForme, level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
+      adj: adjust(youDef, editA),
+      mega: {can: you.megaSet && !you.megaNow, on: you.useMega}, moves: sortMoves(yourRows)},
     opp: {
-      name: b.speciesForme, level: b.level, setName: opp.setName, candidates: opp.candidates,
+      name: b.speciesForme, level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
+      mega: {can: opp.megaSet && !opp.megaNow, on: opp.useMega}, adj: adjust(oppDef, editB),
       roles: opp.roles, fitRoles: opp.fitRoles, allRoles: opp.allRoles, roleLocked: !!opp.roleLocked, rolesExact: opp.rolesExact,
       item: opp.item, items: opp.items, itemKnown: opp.itemKnown, itemLost: opp.itemLost,
       ability: opp.ability, abilities: opp.abilities, abilityKnown: opp.abilityKnown,
@@ -376,8 +557,8 @@ function compute(snap, override) {
       moves: sortMoves(oppRows)
     },
     speed
-  };
+  });
 }
 
-root.CRC = {init, loadSets, normalizeSets, compute, supported, setCount: () => sets.size};
+root.CRC = {init, loadSets, normalizeSets, diffSets, compute, supported, setCount: () => sets.size, info: () => setInfo, moveNames: () => allMoves.slice()};
 })(typeof globalThis !== 'undefined' ? globalThis : this);

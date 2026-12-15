@@ -1,0 +1,86 @@
+# Chrome Web Store listing
+
+Everything to paste into the Developer Dashboard for this extension. Upload `dist/champions-randbats-calc-0.8.0.zip` as the package.
+
+## Store listing tab
+
+**Name** (comes from the package): Champions Randbats Calc for Showdown
+
+**Summary** (comes from the package): Live damage calculator panel for [Gen 9 Champions] Random Battle (singles) on Pokemon Showdown.
+
+**Category:** Games (if it is not offered, Tools)
+
+**Language:** English
+
+**Description:**
+
+```
+A damage calculator that sits beside your battle in [Gen 9 Champions] Random Battle (singles) on Pokémon Showdown and updates as the battle goes.
+
+Champions random battles give every set its own level and stat points, so a calculator that assumes level 50 or 0 stat points gives the wrong numbers. This one uses the same set list the format generates teams from, with the official @smogon/calc damage formulas.
+
+What it shows
+• Damage ranges and KO chances for your moves and for every move the opponent could have
+• Both teams. Click any Pokémon to see that matchup, including fainted ones
+• Who moves first, with a warning when a Choice Scarf could change it
+• Each Pokémon's stat points, stats and stat stages in one grid
+• PP left on every move, in step with the game
+
+What you can change
+• The opponent's likely set, role, item and ability, narrowed as moves are revealed
+• Mega or base forme for a Pokémon that can still Mega Evolve
+• Weather, terrain, Reflect, Light Screen and Aurora Veil
+• Critical hits, stat stages, HP and status
+
+It keeps itself current
+The set list is checked against the public pkmn/randbats data and updates on its own when levels change or new Pokémon are added.
+
+Privacy
+The panel only reads the battle on your screen. It never clicks or sends anything, collects nothing, and runs only on Pokémon Showdown.
+
+Not for other formats: the panel stays hidden outside Champions random battles (singles).
+
+Source code: https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator
+
+This is an unofficial fan project. It is not affiliated with or endorsed by Nintendo, Game Freak, The Pokémon Company, Smogon or Pokémon Showdown. Pokémon and Pokémon character names are trademarks of Nintendo.
+```
+
+**Store icon (128x128):** `extension/icons/icon128.png`
+
+**Screenshot (1280x800):** `store/screenshot-1280x800.png`. Add your own from real battles as well, up to 5 in total. Each must be exactly 1280x800 or 640x400.
+
+**Small promo tile (440x280):** `store/promo-tile-440x280.png`
+
+**Homepage URL:** https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator
+
+**Support URL:** https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator/issues
+
+## Privacy practices tab
+
+**Single purpose:**
+
+```
+Shows a damage calculator panel during [Gen 9 Champions] Random Battle games on Pokémon Showdown.
+```
+
+**Justification for the "storage" permission:**
+
+```
+Saves the panel's position and size, and a cached copy of the public random battle set list, on the user's device. No personal data is stored.
+```
+
+**Justification for host access (play.pokemonshowdown.com and psim.us):**
+
+```
+The extension runs only on Pokémon Showdown. It reads the state of the battle shown on the page (the Pokémon, their HP, moves and the field) to calculate damage, and draws its panel on that page. It does not change the page or send anything.
+```
+
+**Remote code:** No, I am not using remote code. (All JavaScript is inside the package. The set list it downloads from GitHub is JSON data that is parsed, never executed.)
+
+**Data usage:** tick **Website content** only. The extension reads the battle shown on the Showdown page, and Google counts reading page content as handling user data even when nothing leaves the browser. Leave every other box empty, then tick the three certification statements.
+
+**Privacy policy URL:** https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator/blob/main/PRIVACY.md
+
+## Distribution tab
+
+**Payments:** Free. **Visibility:** Public. **Regions:** All regions.

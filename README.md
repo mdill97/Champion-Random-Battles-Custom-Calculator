@@ -27,13 +27,20 @@ After changing any file in `extension/`, click the reload arrow on the extension
 
 ### What it shows
 
-- **Your moves into their active Pokémon**, using your real moves, item, ability and HP.
+- **Both teams** as rows of icons: all six of yours, and theirs as they are revealed. Click any Pokémon on either side to see that matchup instead of the one on the field. Fainted Pokémon can be clicked too; they are shown at full HP. The view goes back to the battle when a new Pokémon comes in.
+- **Your moves into their Pokémon**, using your real moves, item, ability and HP.
 - **Every move they could have into yours.** Moves you have seen are marked with a dot, and the list narrows to the roles that still fit what has been revealed. Once four moves are seen, only those four are listed.
 - **Who moves first**, with a warning when a hidden Choice Scarf would change that.
 - **Their item and ability.** Revealed ones are used automatically. Until then you can pick from what the set allows.
+- **Crit** buttons on each half, to see the numbers if those attacks land a critical hit.
+- **Mega or base forme.** A Pokémon holding a Mega Stone that has not evolved yet gets Base and Mega buttons, on either side. It always starts on Base, the forme that is actually on the field, until you pick Mega or it Mega Evolves for real.
+- **Stats and adjustments** under each heading: one column per stat showing its stat points, the stat itself and a stage control, plus typing, HP percent and status. They follow the battle until you change one.
+- **Every move gets a row**, status moves included (shown as "No damage"), each with its PP left. For your Pokémon on the field the PP is the server's own count, the same one on the move buttons; for everything else it is Showdown's running count of PP used. A move nobody has used yet shows full PP.
+- **Weather, terrain and screens** follow the battle, and each can be set by hand to test a scenario. A setting made by hand is outlined, and is dropped as soon as the real thing changes in the battle.
+- **Hazards** count for a Pokémon you are viewing that is not on the field yet, since it would take them on the way in.
 - Stat changes, status, weather, terrain, screens, Tailwind and Trick Room are read from the battle.
 
-The panel only appears in Champions random battles. Drag it by its header, or collapse it with the button. It remembers where you left it.
+The panel only appears in Champions random battles. Drag it by its header, resize it from any edge or corner, or use the header buttons to jump between the small and large size and to collapse it. When it is wide enough, the two halves sit side by side. It remembers its size and position.
 
 ### How it works
 
@@ -46,7 +53,19 @@ The panel only appears in Champions random battles. Drag it by its header, or co
 | `sets.json` | Bundled copy of the format's sets, used until a newer copy is downloaded |
 | `vendor/` | Unmodified @smogon/calc 0.12.0 browser build (MIT) |
 
-The extension asks for one permission, `storage`, to remember the panel position and cache the sets. It downloads the latest sets from pkmn/randbats on GitHub at most twice a day and falls back to the bundled copy if that fails. It sends nothing anywhere.
+The extension asks for one permission, `storage`, to remember the panel's size and position and to keep a copy of the sets. It sends nothing anywhere.
+
+### Staying in step with the sets
+
+The sets decide levels, move pools, items and roles, so the extension reads them straight from [pkmn/randbats](https://github.com/pkmn/randbats) on GitHub instead of relying on the copy in this repo:
+
+- It checks when Showdown loads, at the start of every battle, and every few minutes while the page is open, but downloads at most once every 15 minutes. GitHub itself serves the file from a 5 minute cache.
+- When the file differs, the new sets are used immediately and the panel footer says what changed: new and removed Pokémon, how many sets changed, and how many of those were level changes.
+- **Check now** in the footer forces a check.
+- If GitHub cannot be reached, the last copy that worked is kept, the footer says so, and it tries again a minute later.
+- The footer also lists anything in the sets that the calc library does not know (a brand new Pokémon, move, item or ability), so a gap is visible instead of silently wrong.
+
+`extension/sets.json` is only the starting copy, used the first time the extension runs or if GitHub has never been reachable.
 
 ## The standalone page
 
@@ -86,6 +105,7 @@ The extension works around this in `engine.js`:
 
 - Pokémon and moves missing from the library's Champions list are taken from the mainline data the library also ships.
 - Choice Band, Choice Specs, Assault Vest, Toxic Boost, Dragon's Maw, Transistor, Slow Start and Dragon Energy are applied as the flat multipliers the library's newer source uses. These land within a point or two of the exact result.
+- Rage Fist's power follows Showdown's own count of hits taken (50 more per hit, up to 350). In Champions that count resets when the Pokémon switches out.
 
 Each workaround switches itself off once the library lists the item or ability, so replacing the two files in `extension/vendor/` with a newer release is enough.
 
@@ -101,10 +121,9 @@ The standalone page does not have these workarounds yet: it leaves the 28 newest
 ## Known limits
 
 - Singles only.
-- Hazards and move priority are not counted.
-- The panel covers the two active Pokémon. It does not yet show how your benched Pokémon would fare.
+- Move priority is not counted.
+- An unknown item is a guess until it is revealed. The guess is the first item the set lists, so check the dropdown when a Choice Band or Choice Specs is possible.
 - Illusion is not detected: a disguised Zoroark is treated as the Pokémon it appears to be.
-- A base forme holding a Mega Stone is calculated as its Mega, on the assumption that it evolves before attacking.
 - New Mega abilities added after the library's release may not be modelled.
 
 ## Credits
