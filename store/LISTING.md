@@ -40,8 +40,22 @@ The panel only reads the battle on your screen. It never clicks or sends anythin
 
 Not for other formats: the panel stays hidden outside Champions random battles (singles).
 
+What's new in version 0.9.6 (16 December 2026)
+• Typing follows the battle: a Pokémon that changes type (Protean, Soak, Roost) is calculated with the typing it has now
+• Abilities follow the battle: the ability a Mega Evolution gains, one copied by Trace, and the original coming back after a switch
+• Your own ability shows beside your Pokémon's level and item
+• Sticky Web counts before a Pokémon comes in, with the boost from Defiant or Competitive
+• Status is colour coded, and each team icon carries a dot in its status colour
+• Confusion, infatuation, Leech Seed and similar effects show beside the status
+• A fainted Pokémon stays on screen until its replacement comes in
+• Ditto and Transform copy the target's stats, typing, ability and moves
+• A Mega button for every Pokémon that can Mega Evolve, with Base as the default
+• New typeface, and weather, terrain and screens in one band under the stats
+
 This is an unofficial fan project. It is not affiliated with or endorsed by Nintendo, Game Freak, The Pokémon Company, Smogon or Pokémon Showdown. Pokémon and Pokémon character names are trademarks of Nintendo.
 ```
+
+With each release, replace the "What's new" block in the description with that version's changes, then save the draft and submit it together with the new package. The store has no separate field for release notes, so the description is where they go.
 
 **Store icon (128x128):** `extension/icons/icon128.png`
 
