@@ -41,6 +41,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 [data-st="brn"]{--st:#e8693a}[data-st="par"]{--st:#e4b03a}[data-st="psn"]{--st:#a55fd0}[data-st="tox"]{--st:#8e44c2}[data-st="slp"]{--st:#8b93a3}[data-st="frz"]{--st:#4aa8e8}
 select.st:not([data-st="ok"]){background:color-mix(in srgb,var(--st) 42%,var(--bg));border-color:var(--st);font-weight:600}
 select.st option{background:var(--bg);color:var(--ink);font-weight:400}
+.fx{border:1px solid var(--line);border-radius:3px;padding:0 6px;font-size:10.5px;font-weight:600;line-height:1.7;color:var(--muted);white-space:nowrap}
+.fx.c{--st:#2fb5a8}.fx.a{--st:#ef6fa8}
+.fx.c,.fx.a{border-color:var(--st);background:color-mix(in srgb,var(--st) 42%,var(--bg));color:var(--ink)}
 select.st option:not([data-st="ok"]){background:color-mix(in srgb,var(--st) 42%,var(--bg));font-weight:600}
 .adj summary{cursor:pointer;color:var(--muted);font-size:11px;list-style:none}
 .adj summary::-webkit-details-marker{display:none}
@@ -425,7 +428,15 @@ function fieldRow(v) {
   return '<div class="fieldband">' + screens('you', 'Yours') + select('weather', 'Weather', WEATHERS, f.weather, f.weatherAuto, f.battleWeather) +
     select('terrain', 'Terrain', TERRAINS, f.terrain, f.terrainAuto, f.battleTerrain) + screens('opp', 'Theirs') + '</div>';
 }
-function adjustRow(side, adj) {
+// Effects that sit on top of a status and come and go with the battle: a Pokemon can be paralyzed
+// and confused at once. They are shown as tags beside the status. They do not change the damage.
+const EFFECTS = {confusion: ['Confused', 'c'], attract: ['Infatuated', 'a'], leechseed: ['Leech Seed', ''], yawn: ['Drowsy', ''], taunt: ['Taunted', ''],
+  encore: ['Encored', ''], disable: ['Disabled', ''], curse: ['Cursed', ''], saltcure: ['Salt Cure', ''], substitute: ['Substitute', ''],
+  perish3: ['Perish in 3', ''], perish2: ['Perish in 2', ''], perish1: ['Perish in 1', ''], perish0: ['Perish now', '']};
+function effectTags(list) {
+  return (list || []).filter(id => EFFECTS[id]).map(id => '<span class="fx' + (EFFECTS[id][1] ? ' ' + EFFECTS[id][1] : '') + '">' + EFFECTS[id][0] + '</span>').join('');
+}
+function adjustRow(side, adj, effects) {
   if (!adj) return '';
   const m = adj.manual, any = m.hp || m.status || Object.keys(m.boosts).length;
   const KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
@@ -458,6 +469,7 @@ function adjustRow(side, adj) {
       '<label class="fl' + (m.hp ? ' manual' : '') + '">HP % <input type="number" min="1" max="100" value="' + adj.hpPct + '" data-adj="' + side + ':hp" aria-label="Current HP percent"></label>' +
       '<label class="fl' + (m.status ? ' manual' : '') + '">Status <select class="st" data-st="' + (adj.status || 'ok') + '" data-adj="' + side + ':status" aria-label="Status">' +
         STATUS_OPTIONS.map(o => '<option data-st="' + (o[0] || 'ok') + '" value="' + o[0] + '"' + (o[0] === adj.status ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+      effectTags(effects) +
       (any ? '<button class="tog" type="button" data-adjreset="' + side + '">Back to the battle\'s values</button>' : '') +
     '</div></details>';
 }
@@ -549,10 +561,10 @@ function render() {
   const back = !(pick.you || pick.opp) || (v.you.live && v.opp.live && !v.you.fainted && !v.opp.fainted) ? '' : '<div class="chips"><button class="tog" type="button" data-act="live">Back to the Pok\u00e9mon on the field</button></div>';
   body.innerHTML = teamRows(v) + back + speedLine(v) + '<div class="cols"><section class="side-you"><div class="top">' +
     '<h2>' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
-    copyNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj) + '</div><div class="mvs">' + moveList('you', v.you.moves) + '</div></section>' +
+    copyNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj, v.you.effects) + '</div><div class="mvs">' + moveList('you', v.you.moves) + '</div></section>' +
     fieldRow(v) + '<section class="side-opp"><div class="top">' +
     '<h2>' + esc(v.opp.name) + ' \u2192 ' + esc(v.you.name) + ' <small>Lv ' + v.opp.level + ' \u00b7 ' + (v.opp.revealedCount >= 4 ? 'all 4 moves seen' : v.opp.revealedCount + ' of 4 moves seen') + '</small>' + bench(v.opp.live, v.opp.fainted) + critBtn('opp', v.opp.crit) + '</h2>' +
-    copyNote(v.opp) + megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj) + '</div><div class="mvs">' + moveList('opp', v.opp.moves) + '</div></section></div>' + foot;
+    copyNote(v.opp) + megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj, v.opp.effects) + '</div><div class="mvs">' + moveList('opp', v.opp.moves) + '</div></section></div>' + foot;
   body.scrollTop = keep;
 }
 let currentOppKey = '', currentYouKey = '', lastAdj = {you: null, opp: null};

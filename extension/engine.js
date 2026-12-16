@@ -640,11 +640,11 @@ function compute(snap, opts) {
       terrain: fs.terrain, terrainAuto: fs.terrainAuto, battleTerrain: fs.battleTerrain,
       screens: {you: screens(youSide, fo.you), opp: screens(oppSide, fo.opp)}
     },
-    you: {name: shown(a, you), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
+    you: {name: shown(a, you), effects: (a.volatiles || []).slice(), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
       adj: adjust(youDef, editA),
       mega: megaView(you), moves: sortMoves(yourRows)},
     opp: {
-      name: shown(b, opp), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
+      name: shown(b, opp), effects: (b.volatiles || []).slice(), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
       mega: megaView(opp), adj: adjust(oppDef, editB),
       roles: opp.roles, fitRoles: opp.fitRoles, allRoles: opp.allRoles, roleLocked: !!opp.roleLocked, rolesExact: opp.rolesExact,
       item: opp.item, items: opp.items, itemKnown: opp.itemKnown, itemLost: opp.itemLost,
