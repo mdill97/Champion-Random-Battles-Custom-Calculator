@@ -568,7 +568,7 @@ function render() {
   // on screen until its replacement arrives, and there is nothing to go back to in the meantime.
   const back = !(pick.you || pick.opp) || (v.you.live && v.opp.live && !v.you.fainted && !v.opp.fainted) ? '' : '<div class="chips"><button class="tog" type="button" data-act="live">Back to the Pok\u00e9mon on the field</button></div>';
   body.innerHTML = teamRows(v) + back + speedLine(v) + '<div class="cols"><section class="side-you"><div class="top">' +
-    '<h2>' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
+    '<h2>' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + (v.you.ability ? ' \u00b7 ' + esc(v.you.ability) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
     copyNote(v.you) + entryNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj, v.you.effects) + '</div><div class="mvs">' + moveList('you', v.you.moves) + '</div></section>' +
     fieldRow(v) + '<section class="side-opp"><div class="top">' +
     '<h2>' + esc(v.opp.name) + ' \u2192 ' + esc(v.you.name) + ' <small>Lv ' + v.opp.level + ' \u00b7 ' + (v.opp.revealedCount >= 4 ? 'all 4 moves seen' : v.opp.revealedCount + ' of 4 moves seen') + '</small>' + bench(v.opp.live, v.opp.fainted) + critBtn('opp', v.opp.crit) + '</h2>' +
@@ -649,7 +649,7 @@ function hashOf(text) {                   // FNV-1a, only used to notice that th
 let namesSentAt = 0;
 function sendMoveNames() {
   namesSentAt = Date.now();
-  window.postMessage({source: 'crc-panel', type: 'moves', names: CRC.moveNames()}, window.location.origin);
+  window.postMessage({source: 'crc-panel', type: 'moves', names: CRC.moveNames(), megas: CRC.megaNames()}, window.location.origin);
 }
 async function loadSets() {
   const bundled = CRC.normalizeSets(await fetch(chrome.runtime.getURL('sets.json')).then(r => r.json()));

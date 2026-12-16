@@ -140,10 +140,16 @@ function resolveSetName(forme) {
   return null;
 }
 
+// A Mega's ability. Showdown's own data wins when the page has sent it; the bundled library is
+// the fallback, and for the newest Megas that can be a placeholder.
+let liveMega = {};
 function megaAbility(setName) {
+  if (liveMega[setName]) return abilityLabel(liveMega[setName]);
   const sp = speciesData(setName);
   return sp && sp.abilities && sp.abilities[0] ? sp.abilities[0] : '';
 }
+// An ability's proper name, or the text as given when the bundled library does not know it yet.
+function abilityLabel(x) { return x ? (abilityName(x) || String(x)) : ''; }
 function spFor(entry, roleName) {
   const sp = {hp: 11, atk: 11, def: 11, spa: 11, spd: 11, spe: 11};
   const role = roleName && entry.roles[roleName];
@@ -229,8 +235,13 @@ function hiddenModel(mon, override, ctx) {
   const megaOptions = megas.map(n => ({set: n, label: megaLabel(n, megas.length)}));
   const revealed = uniq((mon.moveTrack || []).filter(n => n && n.charAt(0) !== '*').map(moveName));
   const itemSeen = itemName(mon.item), itemLost = !itemSeen && !!mon.prevItem;
-  const abilitySeen = megaNow ? '' : abilityName(mon.ability || mon.baseAbility);   // before evolving, what is seen is the base ability
-  const match = rolesMatching(entry, revealed, itemSeen || itemName(mon.prevItem), abilitySeen);
+  // What it has right now, as Showdown tracks it: the Mega's ability after it evolves, a traced or
+  // swapped ability while it stays in, and its own again once it has switched out.
+  const abilityNow = abilityLabel(mon.ability);
+  // What it was generated with, for telling its sets apart. After evolving that is no longer known.
+  const abilityBase = megaNow ? '' : abilityName(mon.baseAbility || mon.ability);
+  const abilitySeen = megaNow ? abilityNow : (abilityNow || abilityBase);
+  const match = rolesMatching(entry, revealed, itemSeen || itemName(mon.prevItem), abilityBase);
   const roles = match.roles.includes(override.role) ? [override.role] : match.roles;
 
   const moves = [];
@@ -249,7 +260,9 @@ function hiddenModel(mon, override, ctx) {
   const abilities = useMega ? [megaAbility(setName)] : uniq([].concat(...roles.map(r => entry.roles[r].abilities || entry.abilities || [])).map(abilityName));
   let item = itemSeen;
   if (!itemSeen && !itemLost) item = items.includes(override.item) || override.item === '' ? override.item : (items[0] || '');
-  let ability = useMega ? megaAbility(setName) : abilitySeen;
+  // On a Mega that has evolved, what Showdown shows beats the data. One that has not evolved yet
+  // (you picked Mega to look ahead) can only use the data.
+  let ability = megaNow ? (abilitySeen || megaAbility(setName)) : useMega ? megaAbility(setName) : abilitySeen;
   if (!ability) ability = abilities.includes(override.ability) ? override.ability : (abilities[0] || '');
 
   return {
@@ -286,7 +299,10 @@ function ownModel(mon, server, ctx) {
     roles: [role], allRoles: Object.keys(entry.roles), rolesExact: match.exact,
     moves: moves.map(m => ({name: m, role, revealed: true})),
     items: [item], abilities: [], item,
-    ability: useMega ? megaAbility(setName) : abilityName(megaNow ? server.baseAbility : (server.ability || server.baseAbility)),
+    // Your own Pokemon: the ability it has at this moment. Showdown's battle view knows about Trace
+    // and similar changes first; otherwise the server's own record is used.
+    ability: !megaNow && useMega ? megaAbility(setName)
+      : (abilityLabel(mon.ability) || abilityLabel(server.ability) || abilityLabel(server.baseAbility) || (megaNow ? megaAbility(setName) : '')),
     itemKnown: true, itemLost: false, abilityKnown: true, defaultRole: role
   };
 }
@@ -579,6 +595,7 @@ function applyEdits(mon, e) {
 //        overrides: {key: {set, role, item, ability}} your guesses for hidden sets}
 function compute(snap, opts) {
   opts = opts || {};
+  liveMega = (snap && snap.megaAbility) || {};
   if (!supported(snap)) return {state: 'unsupported'};
   const youSide = snap.you, oppSide = snap.opp;
   const teams = roster(snap);
@@ -688,5 +705,5 @@ function compute(snap, opts) {
   });
 }
 
-root.CRC = {init, loadSets, normalizeSets, diffSets, compute, supported, setCount: () => sets.size, info: () => setInfo, moveNames: () => allMoves.slice()};
+root.CRC = {init, loadSets, normalizeSets, diffSets, compute, supported, setCount: () => sets.size, info: () => setInfo, moveNames: () => allMoves.slice(), megaNames: () => [...sets.keys()].filter(isMega)};
 })(typeof globalThis !== 'undefined' ? globalThis : this);

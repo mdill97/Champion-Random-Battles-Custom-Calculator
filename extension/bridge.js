@@ -80,6 +80,25 @@ function requestPP(req) {
   });
   return out;
 }
+// Each Mega's ability, straight from Showdown's own data. The calc library bundled with the
+// extension can be behind on new Megas, so Showdown is the one to trust for this.
+let megaNames = [], megaKey = '', megaMap = {};
+function megaAbilityFor(b) {
+  const key = String(b.roomid || b.id || '') + '|' + megaNames.length;
+  if (key !== megaKey) {
+    megaKey = key; megaMap = {};
+    try {
+      // eslint-disable-next-line no-undef
+      const d = (b && b.dex) || (typeof Dex !== 'undefined' ? Dex : window.Dex);
+      megaNames.forEach(n => {
+        const sp = d && d.species && typeof d.species.get === 'function' ? d.species.get(n) : null;
+        const ab = sp && sp.exists !== false && sp.abilities ? (sp.abilities['0'] || sp.abilities[0]) : '';
+        if (ab) megaMap[n] = String(ab);
+      });
+    } catch (e) { megaMap = {}; }
+  }
+  return megaMap;
+}
 // Full PP for every move in the sets, so a move nobody has used yet can still show its count.
 function ppMaxFor(b) {
   const key = String(b.roomid || b.id || '') + '|' + moveNames.length;
@@ -175,7 +194,7 @@ function snapshot() {
     weather: String(b.weather || ''), pseudoWeather: (b.pseudoWeather || []).map(w => String(w && w[0] || '')),
     you: sideInfo(mine, b), opp: sideInfo(foe, b),
     my: b.myPokemon ? b.myPokemon.map((p, i) => serverInfo(p, i === 0 && activePP ? activePP : null)) : null,
-    ppMax: ppMaxFor(b), ppNames: moveNames.length
+    ppMax: ppMaxFor(b), ppNames: moveNames.length, megaAbility: megaAbilityFor(b)
   };
 }
 
@@ -195,7 +214,8 @@ window.addEventListener('message', function (ev) {
   if (ev.data.type === 'hello') { last = ''; tick(); }
   if (ev.data.type === 'moves' && Array.isArray(ev.data.names)) {
     moveNames = ev.data.names.filter(n => typeof n === 'string' && n.length > 0 && n.length <= 40).slice(0, 2000);
-    ppMaxKey = ''; last = ''; tick();
+    megaNames = (Array.isArray(ev.data.megas) ? ev.data.megas : []).filter(n => typeof n === 'string' && n.length > 0 && n.length <= 40).slice(0, 500);
+    ppMaxKey = ''; megaKey = ''; last = ''; tick();
   }
 });
 setInterval(tick, 500);
