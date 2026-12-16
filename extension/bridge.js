@@ -118,6 +118,23 @@ function iconOf(p) {
   } catch (e) { /* no icon, the panel falls back to the name */ }
   return '';
 }
+// The Pokemon's typing right now, as Showdown works it out: Protean and Libero, Soak, Roost,
+// Forest's Curse and the rest all change it for as long as the Pokemon stays in.
+function typesOf(p) {
+  try {
+    if (typeof p.getTypeList === 'function') {
+      const t = p.getTypeList();
+      if (Array.isArray(t)) return t.map(String).filter(Boolean).slice(0, 3);
+    }
+  } catch (e) { /* fall through to the raw record */ }
+  try {
+    const v = p.volatiles || {};
+    if (!v.typechange) return [];
+    const t = String(v.typechange[1] || '').split('/').filter(Boolean);
+    if (v.typeadd && v.typeadd[1]) t.push(String(v.typeadd[1]));
+    return t.slice(0, 3);
+  } catch (e) { return []; }
+}
 // Transform and Imposter: which Pokemon this one has turned into, and in which forme.
 function transformInfo(p) {
   try {
@@ -143,6 +160,7 @@ function monInfo(p, side, b) {
     item: String(p.item || ''), prevItem: String(p.prevItem || ''),
     ability: String(p.ability || ''), baseAbility: String(p.baseAbility || ''),
     volatiles: Object.keys(p.volatiles || {}),
+    types: typesOf(p),
     transform: transformInfo(p),
     timesAttacked: Number(p.timesAttacked) || 0,     // hits taken this stay on the field (Rage Fist)
     active: !!(side && side.active && side.active.indexOf(p) >= 0),

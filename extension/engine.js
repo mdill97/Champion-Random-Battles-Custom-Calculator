@@ -368,6 +368,13 @@ function buildMon(model, mon, side, roleName, attacking) {
   const found = dex('species', forme);
   const overrides = Object.assign({}, found && !found.native ? found.data : {}, {rbLevel: mon.level || model.entry.level, rbMods: statMods(model, mon)});
   if (model.transform) overrides.rbStats = model.transform.stats;
+  // Use the typing Showdown reports for the Pokemon as it stands (Protean, Soak, Roost...). Not when
+  // looking ahead to a Mega that has not evolved yet: what Showdown shows then is the base forme.
+  // The library works with two types, so a third one added by a move is left out.
+  if (!(model.useMega && !model.megaNow)) {
+    const live = uniq((mon.types || []).map(t => { const d = gen.types.get(toID(t)); return d ? d.name : ''; })).slice(0, 2);
+    if (live.length) overrides.types = live;
+  }
   const p = new calc.Pokemon(gen, forme, {
     overrides,
     evs: spFor(model.entry, roleName || model.defaultRole), nature: 'Serious',
@@ -448,7 +455,9 @@ function runMove(attacker, defender, move, field, crit) {
     const m = new calc.Move(gen, move.name, {ability: attacker.ability, item: attacker.item, species: attacker.name, isCrit: !!crit, overrides: moveOverrides(move.name, attacker)});
     const r = calc.calculate(gen, attacker, defender, m, field);
     const range = r.range();
-    out.type = r.move.type; out.category = r.move.category; out.bp = r.move.bp; out.hits = r.move.hits;
+    out.type = r.move.type; out.category = r.move.category; out.hits = r.move.hits;
+    // The power the move actually has here, when it differs from the printed one (Stored Power, Facade...).
+    out.bp = (r.rawDesc && Number(r.rawDesc.moveBP) > 0 ? Number(r.rawDesc.moveBP) : 0) || r.move.bp;
     out.min = range[0]; out.max = range[1];
     out.maxHP = r.defender.maxHP(); out.curHP = r.defender.curHP();
     out.spe = [r.attacker.stats.spe, r.defender.stats.spe];
