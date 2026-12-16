@@ -327,7 +327,7 @@ function row(side, m) {
     '<span class="mv-name">' + esc(m.name) + '</span>' + typeChip(m.type) + '<span class="cat">' + cat + '</span>' + pp + '</span>' +
     '<span class="pct">' + text + '</span>' +
     '<span class="hp" style="--c:' + color + '"><i class="hit" style="width:' + w(cur) + '"></i><i class="roll" style="width:' + w(remMax) + '"></i><i class="rem" style="width:' + w(remMin) + '"></i></span>' +
-    '<span class="ko' + koClass + '">' + esc(isStatus ? 'status move' : m.ko || (m.max === 0 ? 'immune or blocked' : '')) + '</span>' +
+    (isStatus ? '' : '<span class="ko' + koClass + '">' + esc(m.ko || (m.max === 0 ? 'immune or blocked' : '')) + '</span>') +
     '</summary><div class="more">' + (isStatus ? 'Status moves deal no damage.<br>' : m.desc ? esc(m.desc) + '<br>' : '') + esc(rollsText(m)) + '</div></details>';
 }
 function moveList(side, moves) {
@@ -524,7 +524,9 @@ function render() {
   // Transform and Imposter: say what was copied, since the numbers no longer match the name's own stats.
   const copyNote = s => s.transformed ? '<p class="note">Transformed into <b>' + esc(s.transformed) + '</b>: its stats, typing, ability and moves are copied. HP, level and item stay its own.</p>' : '';
   const critBtn = (side, on) => '<span class="sp"></span><button class="tog" type="button" data-crit="' + side + '" aria-pressed="' + on + '" title="Treat these attacks as critical hits">Crit</button>';
-  const back = v.you.live && v.opp.live && !v.you.fainted && !v.opp.fainted ? '' : '<div class="chips"><button class="tog" type="button" data-act="live">Back to the Pok\u00e9mon on the field</button></div>';
+  // Only offered when you clicked away from the field yourself. A Pokemon that has just fainted stays
+  // on screen until its replacement arrives, and there is nothing to go back to in the meantime.
+  const back = !(pick.you || pick.opp) || (v.you.live && v.opp.live && !v.you.fainted && !v.opp.fainted) ? '' : '<div class="chips"><button class="tog" type="button" data-act="live">Back to the Pok\u00e9mon on the field</button></div>';
   body.innerHTML = teamRows(v) + back + speedLine(v) + fieldRow(v) + '<div class="cols"><section>' +
     '<h2 style="border-top:0;padding-top:0">' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
     copyNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj) + moveList('you', v.you.moves) + '</section><section>' +

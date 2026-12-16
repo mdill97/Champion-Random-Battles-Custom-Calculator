@@ -506,9 +506,11 @@ function roster(snap) {
 }
 // A Pokemon you clicked is shown even if it has fainted. Left alone, the view follows whatever
 // is on the field and still standing.
-function choose(list, wanted) {
+// When a Pokemon faints and nothing has replaced it yet, stay on the one that just went down
+// instead of showing nothing. last: the Pokemon that most recently left that side of the field.
+function choose(list, wanted, last) {
   const picked = wanted && list.find(c => c.key === wanted);
-  return picked || list.find(c => c.active && alive(c)) || null;
+  return picked || list.find(c => c.active && alive(c)) || (last && list.find(c => c.key === last)) || list.find(c => c.active) || null;
 }
 function teamView(list, chosen) {
   return list.map(c => ({
@@ -551,7 +553,7 @@ function compute(snap, opts) {
   const youSide = snap.you, oppSide = snap.opp;
   const teams = roster(snap);
   const pick = opts.pick || {}, crit = opts.crit || {};
-  const A = choose(teams.you, pick.you), B = choose(teams.opp, pick.opp);
+  const A = choose(teams.you, pick.you, youSide.last), B = choose(teams.opp, pick.opp, oppSide.last);
   const view = {
     turn: snap.turn, ended: snap.ended,
     teams: {you: teamView(teams.you, A), opp: teamView(teams.opp, B), youUnseen: teams.youUnseen, oppUnseen: teams.oppUnseen},

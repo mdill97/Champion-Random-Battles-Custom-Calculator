@@ -137,6 +137,8 @@ function sideInfo(s, b) {
   return {
     name: String(s.name || ''), conditions, faintCounter: Number(s.faintCounter) || 0,
     active: monInfo(s.active && s.active[0], s, b),
+    // The Pokemon that most recently left the field. When one faints, this is it.
+    last: String((s.lastPokemon && s.lastPokemon.ident) || ''),
     team: (s.pokemon || []).map(p => monInfo(p, s, b)).filter(Boolean),
     total: Number(s.totalPokemon) || 6
   };
