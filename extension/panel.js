@@ -444,9 +444,14 @@ function adjustRow(side, adj) {
 }
 function megaRow(side, m) {
   if (!m || !m.can) return '';
+  // One Mega button per Mega the species has (Charizard gets X and Y).
+  const megas = m.options && m.options.length
+    ? m.options.map(o => '<button class="tog" type="button" data-forme="' + side + ':' + esc(o.set) + '" aria-pressed="' + (m.on && m.chosen === o.set) + '">' + esc(o.label) + '</button>').join('')
+    : '<button class="tog" type="button" data-forme="' + side + ':mega" aria-pressed="' + m.on + '">Mega</button>';
+  const off = m.on && m.offLevel
+    ? '<p class="note">Its level (' + m.offLevel.level + ') matches the regular set. The Mega set is level ' + m.offLevel.megaLevels.join(' or ') + ', so it is probably not holding the stone.</p>' : '';
   return '<div class="chips"><span class="lab">Forme</span>' +
-    '<button class="tog" type="button" data-forme="' + side + ':base" aria-pressed="' + !m.on + '">Base</button>' +
-    '<button class="tog" type="button" data-forme="' + side + ':mega" aria-pressed="' + m.on + '">Mega</button></div>';
+    '<button class="tog" type="button" data-forme="' + side + ':base" aria-pressed="' + !m.on + '">Base</button>' + megas + '</div>' + off;
 }
 function speedLine(v) {
   const s = v.speed;

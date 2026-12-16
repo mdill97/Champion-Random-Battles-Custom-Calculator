@@ -33,7 +33,7 @@ After changing any file in `extension/`, click the reload arrow on the extension
 - **Who moves first**, with a warning when a hidden Choice Scarf would change that.
 - **Their item and ability.** Revealed ones are used automatically. Until then you can pick from what the set allows.
 - **Crit** buttons on each half, to see the numbers if those attacks land a critical hit.
-- **Mega or base forme.** A Pokémon holding a Mega Stone that has not evolved yet gets Base and Mega buttons, on either side. It always starts on Base, the forme that is actually on the field, until you pick Mega or it Mega Evolves for real.
+- **Mega or base forme.** A Pokémon holding a Mega Stone that has not evolved yet gets Base and Mega buttons, on either side. It always starts on Base, the forme that is actually on the field, until you pick Mega or it Mega Evolves for real. An opposing Pokémon gets a Mega button whenever its species has a Mega set (one per Mega, so Charizard gets X and Y), with a note when its level says it is the regular set.
 - **Stats and adjustments** under each heading: one column per stat showing its stat points, the stat itself and a stage control, plus typing, HP percent and status. They follow the battle until you change one.
 - **Every move gets a row**, status moves included (shown as "No damage"), each with its PP left. For your Pokémon on the field the PP is the server's own count, the same one on the move buttons; for everything else it is Showdown's running count of PP used. A move nobody has used yet shows full PP.
 - **Transform and Imposter (Ditto)** are handled: the transformed Pokémon keeps its own HP, level and item, and takes the copied Pokémon's other stats, typing, ability and moves (5 PP each).

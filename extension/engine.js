@@ -187,20 +187,46 @@ function uniq(list) { return list.filter((x, i) => x && list.indexOf(x) === i); 
 // Everything we can say about a Pokemon whose set we cannot see.
 // A Pokemon that can Mega Evolve but has not done so yet is calculated in its base forme, which is
 // what is actually on the field. ctx.forme: 'mega' or 'base' when you picked one in the panel.
+// ctx.forme can also name the Mega set itself, for a species with more than one Mega.
 function wantsMega(megaSet, megaNow, ctx) {
   if (!megaSet) return false;
   if (megaNow) return true;
-  return !!(ctx && ctx.forme === 'mega');
+  return !!(ctx && ctx.forme && ctx.forme !== 'base');
+}
+// Every Mega this species has a set for, whatever its level, so the panel can always offer it.
+// An item already seen rules a Mega out unless it is that Mega's stone; so does a lost item,
+// because a Mega Stone cannot be removed.
+function megaChoices(mon) {
+  if (isMega(mon.speciesForme || '')) return [];
+  const start = resolveSetName(mon.speciesForme) || resolveSetName(mon.baseForme);
+  if (!start) return [];
+  let megas = family(start).filter(isMega);
+  if (!mon.item && mon.prevItem) return [];
+  if (mon.item) megas = megas.filter(n => Object.values(sets.get(n).roles).some(r => has(r.items || sets.get(n).items, mon.item)));
+  return megas;
+}
+function megaLabel(setName, count) {
+  const m = /-Mega(?:-([XYZ]))?$/.exec(setName);
+  return count > 1 && m && m[1] ? 'Mega ' + m[1] : 'Mega';
 }
 function hiddenModel(mon, override, ctx) {
   override = override || {};
   const cands = candidates(mon);
   if (!cands.length) return null;
-  const setName = cands.includes(override.set) ? override.set : cands[0];
+  let setName = cands.includes(override.set) ? override.set : cands[0];
+  // Asking for the Mega switches to that Mega's set, even when the level points at the regular set.
+  const megas = megaChoices(mon), want = ctx && ctx.forme;
+  if (want && want !== 'base' && megas.length) {
+    if (megas.includes(want)) setName = want;
+    else if (!isMega(setName)) setName = megas.find(n => sets.get(n).level === mon.level) || megas[0];
+  }
   const entry = sets.get(setName);
   const megaSet = isMega(setName);
   const megaNow = megaSet && isMega(mon.speciesForme || '');
   const useMega = wantsMega(megaSet, megaNow, ctx);
+  // The level in battle tells the sets apart. If no Mega set has this level, say so when Mega is picked.
+  const offLevel = megas.length && !megas.some(n => sets.get(n).level === mon.level) ? {level: mon.level, megaLevels: uniq(megas.map(n => sets.get(n).level))} : null;
+  const megaOptions = megas.map(n => ({set: n, label: megaLabel(n, megas.length)}));
   const revealed = uniq((mon.moveTrack || []).filter(n => n && n.charAt(0) !== '*').map(moveName));
   const itemSeen = itemName(mon.item), itemLost = !itemSeen && !!mon.prevItem;
   const abilitySeen = megaNow ? '' : abilityName(mon.ability || mon.baseAbility);   // before evolving, what is seen is the base ability
@@ -227,7 +253,7 @@ function hiddenModel(mon, override, ctx) {
   if (!ability) ability = abilities.includes(override.ability) ? override.ability : (abilities[0] || '');
 
   return {
-    hidden: true, setName, entry, candidates: cands, megaSet, megaNow, useMega,
+    hidden: true, setName, entry, candidates: cands, megaSet, megaNow, useMega, megaOptions, megaOffLevel: offLevel,
     roles, fitRoles: match.roles, allRoles: Object.keys(entry.roles), roleLocked: roles.length === 1 && override.role === roles[0], rolesExact: match.exact,
     moves, items, abilities, item, ability,
     itemKnown: !!itemSeen, itemLost, abilityKnown: useMega || !!abilitySeen,
@@ -564,6 +590,9 @@ function compute(snap, opts) {
   };
   if (tfA) you = transformed(you, a, A, tfA, youSide) || you;
   if (tfB) opp = transformed(opp, b, B, tfB, oppSide) || opp;
+  const megaView = model => (model.transform ? {can: false, on: false} : model.hidden
+    ? {can: !model.megaNow && (model.megaSet || (model.megaOptions || []).length > 0), on: model.useMega, options: model.megaOptions || [], chosen: model.useMega ? model.setName : '', offLevel: model.megaOffLevel || null}
+    : {can: model.megaSet && !model.megaNow, on: model.useMega});
   const shown = (m, model) => (model.transform ? (m.baseForme || 'Ditto') + ' (' + model.transform.into + ')' : m.speciesForme);
 
   // A Mega that has not evolved yet will bring its weather with it.
@@ -603,10 +632,10 @@ function compute(snap, opts) {
     },
     you: {name: shown(a, you), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
       adj: adjust(youDef, editA),
-      mega: {can: you.megaSet && !you.megaNow, on: you.useMega}, moves: sortMoves(yourRows)},
+      mega: megaView(you), moves: sortMoves(yourRows)},
     opp: {
       name: shown(b, opp), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
-      mega: {can: opp.megaSet && !opp.megaNow, on: opp.useMega}, adj: adjust(oppDef, editB),
+      mega: megaView(opp), adj: adjust(oppDef, editB),
       roles: opp.roles, fitRoles: opp.fitRoles, allRoles: opp.allRoles, roleLocked: !!opp.roleLocked, rolesExact: opp.rolesExact,
       item: opp.item, items: opp.items, itemKnown: opp.itemKnown, itemLost: opp.itemLost,
       ability: opp.ability, abilities: opp.abilities, abilityKnown: opp.abilityKnown,
