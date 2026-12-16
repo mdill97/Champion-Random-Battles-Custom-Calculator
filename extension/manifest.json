@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Champions Randbats Calc for Showdown",
   "short_name": "Champ Rands Calc",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Live damage calculator panel for [Gen 9 Champions] Random Battle (singles) on Pokemon Showdown.",
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "permissions": ["storage"],

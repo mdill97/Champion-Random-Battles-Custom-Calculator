@@ -40,8 +40,6 @@ The panel only reads the battle on your screen. It never clicks or sends anythin
 
 Not for other formats: the panel stays hidden outside Champions random battles (singles).
 
-Source code: https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator
-
 This is an unofficial fan project. It is not affiliated with or endorsed by Nintendo, Game Freak, The Pokémon Company, Smogon or Pokémon Showdown. Pokémon and Pokémon character names are trademarks of Nintendo.
 ```
 
@@ -51,9 +49,9 @@ This is an unofficial fan project. It is not affiliated with or endorsed by Nint
 
 **Small promo tile (440x280):** `store/promo-tile-440x280.png`
 
-**Homepage URL:** https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator
+**Homepage URL:** leave empty
 
-**Support URL:** https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator/issues
+**Support URL:** leave empty
 
 ## Privacy practices tab
 
@@ -79,7 +77,7 @@ The extension runs only on Pokémon Showdown. It reads the state of the battle s
 
 **Data usage:** tick **Website content** only. The extension reads the battle shown on the Showdown page, and Google counts reading page content as handling user data even when nothing leaves the browser. Leave every other box empty, then tick the three certification statements.
 
-**Privacy policy URL:** https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator/blob/main/PRIVACY.md
+**Privacy policy URL:** the link to the published privacy page (the text is in `PRIVACY.md`). Do not use a GitHub link here.
 
 ## Distribution tab
 

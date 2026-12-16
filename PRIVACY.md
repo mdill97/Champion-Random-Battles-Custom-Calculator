@@ -25,4 +25,4 @@ The small team icons in the panel come from Showdown's own icon image, the same 
 
 ## Contact
 
-Questions or problems: open an issue at https://github.com/mdill97/Champion-Random-Battles-Custom-Calculator/issues
+Questions or problems: use the developer contact email shown on the extension's Chrome Web Store page.

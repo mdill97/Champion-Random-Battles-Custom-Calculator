@@ -50,6 +50,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sg .sp td{color:var(--muted)}
 .sg .sp td.off{color:var(--accent)}
 .sg .val td{color:var(--ink);font-weight:600;font-size:12px}
+.sg .val td.pos{color:var(--good)}
+.sg .val td.neg{color:var(--low)}
 .stage{display:flex;align-items:center;justify-content:center;max-width:44px;margin:0 auto}
 .stage output{flex:0 0 auto;min-width:16px;text-align:center}
 .stage output.pos{color:var(--good)}.stage output.neg{color:var(--low)}
@@ -416,12 +418,20 @@ function adjustRow(side, adj) {
       '<output class="' + (v > 0 ? 'pos' : v < 0 ? 'neg' : '') + '">' + (v > 0 ? '+' : '') + v + '</output>' +
       '<button type="button" data-stage="' + side + ':' + b + ':1" aria-label="Raise ' + STAT_LABELS[b] + ' one stage">+</button></span></td>';
   };
+  // The stat as it stands with its stage applied (+1 is x1.5, -1 is x2/3, and so on), coloured
+  // when a stage is in play. Items, status and weather are left to the damage rows.
+  const statCell = k => {
+    const raw = adj.stats[k], n = k === 'hp' ? 0 : (adj.boosts[k] || 0);
+    if (!n) return '<td>' + raw + '</td>';
+    const now = Math.floor(raw * (n > 0 ? (2 + n) / 2 : 2 / (2 - n)));
+    return '<td class="' + (n > 0 ? 'pos' : 'neg') + '" title="' + raw + ' before the ' + (n > 0 ? '+' : '') + n + ' stage">' + now + '</td>';
+  };
   // One column per stat, like Showdex: stat points, the stat itself, then its stage.
   const sp = adj.sp || {};
   const grid = '<table class="sg"><colgroup><col class="lab"><col span="6"></colgroup>' +
     '<thead><tr><td></td>' + KEYS.map(k => '<th scope="col">' + STAT_LABELS[k] + '</th>').join('') + '</tr></thead><tbody>' +
     '<tr class="sp"><th scope="row" title="Stat points">SPs</th>' + KEYS.map(k => { const n = sp[k] === undefined ? 11 : sp[k]; return '<td' + (n === 11 ? '' : ' class="off" title="This set does not use the usual 11"') + '>' + n + '</td>'; }).join('') + '</tr>' +
-    '<tr class="val"><th scope="row">Stat</th>' + KEYS.map(k => '<td>' + adj.stats[k] + '</td>').join('') + '</tr>' +
+    '<tr class="val"><th scope="row">Stat</th>' + KEYS.map(statCell).join('') + '</tr>' +
     '<tr><th scope="row">Stage</th>' + KEYS.map(stage).join('') + '</tr></tbody></table>';
   return '<details class="adj" data-adjside="' + side + '"' + (adjOpen[side] ? ' open' : '') + '><summary>Stats and adjustments</summary>' +
     grid +
