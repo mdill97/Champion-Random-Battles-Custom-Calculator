@@ -37,6 +37,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .fl{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px}
 .fl.manual select,.tog.manual{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .adj{display:flex;flex-direction:column;gap:5px;font-size:11px}
+/* Status colours: the box and each choice in its list are tinted, with the name still written out. */
+[data-st="brn"]{--st:#e8693a}[data-st="par"]{--st:#e4b03a}[data-st="psn"]{--st:#a55fd0}[data-st="tox"]{--st:#8e44c2}[data-st="slp"]{--st:#8b93a3}[data-st="frz"]{--st:#4aa8e8}
+select.st:not([data-st="ok"]){background:color-mix(in srgb,var(--st) 42%,var(--bg));border-color:var(--st);font-weight:600}
+select.st option{background:var(--bg);color:var(--ink);font-weight:400}
+select.st option:not([data-st="ok"]){background:color-mix(in srgb,var(--st) 42%,var(--bg));font-weight:600}
 .adj summary{cursor:pointer;color:var(--muted);font-size:11px;list-style:none}
 .adj summary::-webkit-details-marker{display:none}
 .adj summary::before{content:"\\25B8  "}
@@ -451,8 +456,8 @@ function adjustRow(side, adj) {
     grid +
     '<div class="chips">' + adj.types.map(typeChip).join('') +
       '<label class="fl' + (m.hp ? ' manual' : '') + '">HP % <input type="number" min="1" max="100" value="' + adj.hpPct + '" data-adj="' + side + ':hp" aria-label="Current HP percent"></label>' +
-      '<label class="fl' + (m.status ? ' manual' : '') + '">Status <select data-adj="' + side + ':status" aria-label="Status">' +
-        STATUS_OPTIONS.map(o => '<option value="' + o[0] + '"' + (o[0] === adj.status ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+      '<label class="fl' + (m.status ? ' manual' : '') + '">Status <select class="st" data-st="' + (adj.status || 'ok') + '" data-adj="' + side + ':status" aria-label="Status">' +
+        STATUS_OPTIONS.map(o => '<option data-st="' + (o[0] || 'ok') + '" value="' + o[0] + '"' + (o[0] === adj.status ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
       (any ? '<button class="tog" type="button" data-adjreset="' + side + '">Back to the battle\'s values</button>' : '') +
     '</div></details>';
 }
