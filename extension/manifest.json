@@ -2,27 +2,52 @@
   "manifest_version": 3,
   "name": "Champions Randbats Calc for Showdown",
   "short_name": "Champ Rands Calc",
-  "version": "0.8.8",
+  "version": "0.9.0",
   "description": "Live damage calculator panel for [Gen 9 Champions] Random Battle (singles) on Pokemon Showdown.",
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "permissions": ["storage"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage"
+  ],
   "content_scripts": [
     {
-      "matches": ["https://play.pokemonshowdown.com/*", "https://*.psim.us/*"],
-      "js": ["bridge.js"],
+      "matches": [
+        "https://play.pokemonshowdown.com/*",
+        "https://*.psim.us/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
       "run_at": "document_idle",
       "world": "MAIN"
     },
     {
-      "matches": ["https://play.pokemonshowdown.com/*", "https://*.psim.us/*"],
-      "js": ["vendor/calc-data.min.js", "vendor/calc.min.js", "engine.js", "panel.js"],
+      "matches": [
+        "https://play.pokemonshowdown.com/*",
+        "https://*.psim.us/*"
+      ],
+      "js": [
+        "vendor/calc-data.min.js",
+        "vendor/calc.min.js",
+        "engine.js",
+        "panel.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["sets.json"],
-      "matches": ["https://play.pokemonshowdown.com/*", "https://*.psim.us/*"]
+      "resources": [
+        "sets.json",
+        "fonts/*.woff2"
+      ],
+      "matches": [
+        "https://play.pokemonshowdown.com/*",
+        "https://*.psim.us/*"
+      ]
     }
   ]
 }

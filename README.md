@@ -131,6 +131,7 @@ The standalone page does not have these workarounds yet: it leaves the 28 newest
 
 - Sets: [pkmn/randbats](https://github.com/pkmn/randbats)
 - Damage mechanics: [@smogon/calc](https://github.com/smogon/damage-calc) (MIT, see `extension/vendor/LICENSE-smogon-calc.txt`)
+- Typeface: [Space Grotesk](https://github.com/floriankarsten/space-grotesk) (SIL Open Font License 1.1, see `extension/fonts/LICENSE-space-grotesk.txt`). It is bundled in the extension, so nothing is loaded from a font service.
 - Stat formula and battle state: [smogon/pokemon-showdown](https://github.com/smogon/pokemon-showdown) and its client
 
 Pokémon is a trademark of Nintendo, Creatures and GAME FREAK. This is an unofficial fan project.

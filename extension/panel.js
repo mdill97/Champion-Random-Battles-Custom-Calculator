@@ -12,15 +12,15 @@ const TYPE_COLORS = {Normal: '#84897a', Fire: '#d9601f', Water: '#3879c9', Elect
 
 const CSS = `
 :host{all:initial}
-.panel{--bg:#fff;--ink:#151a23;--muted:#5b6473;--line:#d5d8d1;--accent:#93690a;--soft:#f3e7c4;--track:#e4e6e0;--good:#2f9e5b;--mid:#d39a12;--low:#d14b3c;
-  font:400 13px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;
+.panel{--ui:"CRC Space Grotesk",system-ui,"Segoe UI",Roboto,sans-serif;--num:"CRC Space Grotesk",ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;--bg:#fff;--ink:#151a23;--muted:#5b6473;--line:#d5d8d1;--accent:#93690a;--soft:#f3e7c4;--track:#e4e6e0;--good:#2f9e5b;--mid:#d39a12;--low:#d14b3c;
+  font:400 13px/1.4 var(--ui);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;
   position:relative;width:var(--w,360px);height:var(--h,auto);max-height:var(--mh,82vh);display:flex;flex-direction:column;box-shadow:0 6px 24px rgba(0,0,0,.28)}
 .panel.dark{color-scheme:dark;--bg:#171c26;--ink:#e9ecf1;--muted:#98a2b3;--line:#2b3242;--accent:#e2b23c;--soft:#3a2f12;--track:#252c3a;--good:#41b872;--mid:#e4b03a;--low:#e8695b}
 *{box-sizing:border-box}
 header{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;cursor:move;user-select:none;border-bottom:1px solid var(--line)}
 .title{font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:12px}
 .turn{color:var(--muted);font-size:12px;flex:1}
-.ver{color:var(--muted);font:400 10px ui-monospace,Consolas,monospace}
+.ver{color:var(--muted);font:400 10px var(--num)}
 button{font:inherit;color:inherit;cursor:pointer}
 .icon{border:1px solid var(--line);background:transparent;border-radius:4px;width:24px;height:22px;line-height:1;padding:0}
 .icon:hover{border-color:var(--ink)}
@@ -41,7 +41,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .adj summary::-webkit-details-marker{display:none}
 .adj summary::before{content:"\\25B8  "}
 .adj[open] summary::before{content:"\\25BE  "}
-.sg{width:100%;table-layout:fixed;border-collapse:collapse;font:500 11px ui-monospace,Consolas,monospace;text-align:center;font-variant-numeric:tabular-nums}
+.sg{width:100%;table-layout:fixed;border-collapse:collapse;font:500 11px var(--num);text-align:center;font-variant-numeric:tabular-nums}
 .sg col.lab{width:36px}
 .sg th,.sg td{padding:1px 0;font-weight:500;white-space:nowrap}
 .sg thead th{color:var(--muted);font-size:10px;letter-spacing:.04em;text-transform:uppercase}
@@ -66,7 +66,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* Weather, terrain and screens sit in one band between the stats and the moves. */
 .fieldband{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;justify-items:center;align-items:start;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .fb{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
-.fb .cap{font:700 10px/1.3 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fb .cap{font:700 10px/1.3 var(--ui);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .fb .tog{min-width:92px;text-align:center;padding:1px 6px}
 .fb select{max-width:128px}
 .fb.w{order:1}.fb.t{order:2}.fb.y{order:3}.fb.o{order:4}
@@ -82,12 +82,12 @@ button{font:inherit;color:inherit;cursor:pointer}
   .fieldband{grid-column:1 / -1;grid-row:2;grid-template-columns:minmax(0,1fr) max-content max-content minmax(0,1fr);gap:0 24px;position:relative;z-index:1}
   .fb.y{order:1}.fb.w{order:2}.fb.t{order:3}.fb.o{order:4}
 }
-.speed{font:500 12px ui-monospace,Consolas,monospace;background:var(--soft);border-left:3px solid var(--accent);padding:4px 8px;border-radius:2px}
+.speed{font:500 12px var(--num);background:var(--soft);border-left:3px solid var(--accent);padding:4px 8px;border-radius:2px}
 .speed .warn{display:block;color:var(--low);font-weight:600}
-h2{font:700 12px/1.2 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;margin:4px 0 0;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px}
+h2{font:700 12px/1.2 var(--ui);letter-spacing:.06em;text-transform:uppercase;margin:4px 0 0;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px}
 h2 .sp{flex:1}
 h2 .tog{text-transform:none;letter-spacing:0;font-weight:400}
-.tag{font:600 10px/1 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;background:var(--soft);color:var(--accent);padding:2px 5px;border-radius:2px}
+.tag{font:600 10px/1 var(--ui);letter-spacing:.05em;text-transform:uppercase;background:var(--soft);color:var(--accent);padding:2px 5px;border-radius:2px}
 .team{display:flex;align-items:center;gap:2px}
 .team .lab{font-size:11px;color:var(--muted);width:32px;flex:none}
 .mon{position:relative;width:46px;height:40px;padding:1px 0 0;border:1px solid transparent;border-radius:5px;background:transparent;display:flex;flex-direction:column;align-items:center;gap:1px;flex:none}
@@ -115,19 +115,19 @@ select{font:inherit;font-size:12px;color:var(--ink);background:var(--bg);border:
 .mv-l{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;min-width:0}
 .mv-name{font-weight:600}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
-.type{background:var(--t,#777);color:#fff;font:700 10px/1 system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;padding:2px 4px;border-radius:2px}
-.cat{font:400 11px ui-monospace,Consolas,monospace;color:var(--muted)}
-.pp{font:400 11px ui-monospace,Consolas,monospace;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.type{background:var(--t,#777);color:#fff;font:700 10px/1 var(--ui);letter-spacing:.05em;text-transform:uppercase;padding:2px 4px;border-radius:2px}
+.cat{font:400 11px var(--num);color:var(--muted)}
+.pp{font:400 11px var(--num);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .pp.out{color:var(--low);font-weight:600}
-.pct{font:600 13px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pct{font:600 13px var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hp{position:relative;height:7px;background:var(--track);border-radius:2px;overflow:hidden;grid-column:1/-1}
 .hp i{position:absolute;top:0;bottom:0;left:0}
 .hp .hit{background:color-mix(in srgb,var(--c) 22%,var(--track))}
 .hp .roll{background:repeating-linear-gradient(135deg,var(--c) 0 3px,color-mix(in srgb,var(--c) 35%,var(--track)) 3px 6px)}
 .hp .rem{background:var(--c)}
-.ko{font:400 11px ui-monospace,Consolas,monospace;color:var(--muted);grid-column:1/-1}
+.ko{font:400 11px var(--num);color:var(--muted);grid-column:1/-1}
 .ko.ohko{color:var(--low);font-weight:600}.ko.maybe{color:var(--mid);font-weight:600}
-.more{font:400 11px/1.45 ui-monospace,Consolas,monospace;color:var(--muted);padding:0 0 6px;overflow-wrap:anywhere}
+.more{font:400 11px/1.45 var(--num);color:var(--muted);padding:0 0 6px;overflow-wrap:anywhere}
 .note{color:var(--muted);font-size:12px;margin:0}
 .note b{color:var(--ink);font-weight:500}
 .foot{color:var(--muted);font-size:11px;border-top:1px solid var(--line);padding-top:6px;display:flex;flex-direction:column;gap:3px}
@@ -688,6 +688,18 @@ window.addEventListener('message', ev => {
 });
 
 build();
+// Space Grotesk ships inside the extension. It is read from the package and handed to the page as
+// font data, so nothing is fetched from another site. If it fails, the system font is used instead.
+async function loadFonts() {
+  if (!document.fonts || typeof FontFace !== 'function') return;
+  await Promise.all([400, 500, 600, 700].map(async w => {
+    try {
+      const data = await fetch(chrome.runtime.getURL('fonts/space-grotesk-' + w + '.woff2')).then(r => r.arrayBuffer());
+      document.fonts.add(await new FontFace('CRC Space Grotesk', data, {weight: String(w), style: 'normal'}).load());
+    } catch (e) { /* keep the fallback font for this weight */ }
+  }));
+}
+loadFonts();
 loadSets().catch(() => { ready = false; });
 window.postMessage({source: 'crc-panel', type: 'hello'}, window.location.origin);
 })();
