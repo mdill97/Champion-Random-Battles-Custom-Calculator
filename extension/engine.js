@@ -361,6 +361,13 @@ function statMods(model, mon) {
   if (ability === 'Slow Start' && (mon.volatiles || []).includes('slowstart')) mods.atk = (mods.atk || 1) * 0.5;
   return mods;
 }
+// Unburden doubles Speed once the item is gone, for as long as the Pokemon stays in. Showdown marks a
+// lost item with 'itemremoved' and clears the mark when the Pokemon switches, which ends the boost.
+function unburdened(model, mon) {
+  return model.ability === 'Unburden' && !model.item && (mon.volatiles || []).includes('itemremoved');
+}
+// Charge (the move, Electromorphosis or Wind Power): the next Electric move does double damage.
+function charged(mon) { return (mon.volatiles || []).includes('charge'); }
 function buildMon(model, mon, side, roleName, attacking) {
   const boosts = {};
   BOOSTS.forEach(b => { boosts[b] = Math.max(-6, Math.min(6, (mon.boosts && mon.boosts[b]) || 0)); });
@@ -381,7 +388,7 @@ function buildMon(model, mon, side, roleName, attacking) {
     ability: model.ability || undefined, item: model.item || undefined,
     status: STATUSES.includes(mon.status) ? mon.status : '',
     boosts,
-    abilityOn: (mon.volatiles || []).includes('flashfire'),
+    abilityOn: (mon.volatiles || []).includes('flashfire') || unburdened(model, mon),
     alliesFainted: Math.min(5, (side && side.faintCounter) || 0)
   });
   p.crcHits = Math.max(0, Number(mon.timesAttacked) || 0);                     // hits taken, as Showdown counts them
@@ -419,13 +426,13 @@ function fieldState(snap, extraWeather, fo) {
     terrain: fo.terrain !== undefined ? fo.terrain : battleTerrain, terrainAuto: fo.terrain === undefined
   };
 }
-function fieldFor(fs, attSide, defSide, attIncoming, defIncoming, attOv, defOv) {
+function fieldFor(fs, attSide, defSide, attIncoming, defIncoming, attOv, defOv, attCharged) {
   return new calc.Field({
     gameType: 'Singles',
     weather: fs.weather || undefined,
     terrain: fs.terrain || undefined,
     isGravity: fs.pw.includes('gravity'),
-    attackerSide: sideObj(attSide, attIncoming, attOv), defenderSide: sideObj(defSide, defIncoming, defOv)
+    attackerSide: Object.assign(sideObj(attSide, attIncoming, attOv), {isCharge: !!attCharged}), defenderSide: sideObj(defSide, defIncoming, defOv)
   });
 }
 
@@ -669,8 +676,10 @@ function compute(snap, opts) {
 
   const fo = opts.field || {};
   const fs = fieldState(snap, extraWeather, fo);
-  const fieldYou = fieldFor(fs, youSide, oppSide, !A.active, !B.active, fo.you, fo.opp);
-  const fieldOpp = fieldFor(fs, oppSide, youSide, !B.active, !A.active, fo.opp, fo.you);
+  const fieldYou = fieldFor(fs, youSide, oppSide, !A.active, !B.active, fo.you, fo.opp, charged(a));
+  const fieldOpp = fieldFor(fs, oppSide, youSide, !B.active, !A.active, fo.opp, fo.you, charged(b));
+  // The tags beside the status: Showdown's own effects, plus Unburden once it is in play.
+  const effectsOf = (model, m) => (m.volatiles || []).concat(unburdened(model, m) ? ['unburden'] : []);
   const screens = (side, ov) => SCREENS.map(k => ({key: k, on: screenOn(side, k, ov), auto: !(ov && ov[k] !== undefined)}));
   const adjust = (built, edit) => ({types: built.types.slice(), stats: Object.assign({}, built.rawStats), sp: Object.assign({}, built.evs), boosts: edit.now.boosts, hpPct: edit.now.hpPct, status: edit.now.status, manual: edit.manual, real: edit.real});
   const oppDef = buildMon(opp, b, oppSide, opp.defaultRole, false);
@@ -698,11 +707,11 @@ function compute(snap, opts) {
       terrain: fs.terrain, terrainAuto: fs.terrainAuto, battleTerrain: fs.battleTerrain,
       screens: {you: screens(youSide, fo.you), opp: screens(oppSide, fo.opp)}
     },
-    you: {name: shown(a, you), entry: entA.notes, effects: (a.volatiles || []).slice(), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
+    you: {name: shown(a, you), entry: entA.notes, effects: effectsOf(you, a), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
       adj: adjust(youDef, editA),
       mega: megaView(you), moves: sortMoves(yourRows)},
     opp: {
-      name: shown(b, opp), entry: entB.notes, effects: (b.volatiles || []).slice(), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
+      name: shown(b, opp), entry: entB.notes, effects: effectsOf(opp, b), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
       mega: megaView(opp), adj: adjust(oppDef, editB),
       roles: opp.roles, fitRoles: opp.fitRoles, allRoles: opp.allRoles, roleLocked: !!opp.roleLocked, rolesExact: opp.rolesExact,
       item: opp.item, items: opp.items, itemKnown: opp.itemKnown, itemLost: opp.itemLost,

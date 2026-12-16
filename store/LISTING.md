@@ -40,7 +40,11 @@ The panel only reads the battle on your screen. It never clicks or sends anythin
 
 Not for other formats: the panel stays hidden outside Champions random battles (singles).
 
-What's new in version 0.9.6 (16 December 2026)
+What's new in version 0.9.7 (16 December 2026)
+• Unburden doubles Speed once the item is gone, and stops when the Pokémon switches out
+• Charge doubles the next Electric move, from the move Charge or from Electromorphosis
+
+Version 0.9.6 and earlier
 • Typing follows the battle: a Pokémon that changes type (Protean, Soak, Roost) is calculated with the typing it has now
 • Abilities follow the battle: the ability a Mega Evolution gains, one copied by Trace, and the original coming back after a switch
 • Your own ability shows beside your Pokémon's level and item

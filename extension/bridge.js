@@ -159,7 +159,8 @@ function monInfo(p, side, b) {
     pp: trackedPP(p, b),
     item: String(p.item || ''), prevItem: String(p.prevItem || ''),
     ability: String(p.ability || ''), baseAbility: String(p.baseAbility || ''),
-    volatiles: Object.keys(p.volatiles || {}),
+    // Showdown keeps Charge from Electromorphosis and Wind Power in a second list; report it with the rest.
+    volatiles: Object.keys(p.volatiles || {}).concat(p.movestatuses && p.movestatuses.charge && !(p.volatiles || {}).charge ? ['charge'] : []),
     types: typesOf(p),
     transform: transformInfo(p),
     timesAttacked: Number(p.timesAttacked) || 0,     // hits taken this stay on the field (Rage Fist)
