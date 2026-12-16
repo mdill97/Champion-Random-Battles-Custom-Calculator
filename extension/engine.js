@@ -523,8 +523,31 @@ function teamView(list, chosen) {
   return list.map(c => ({
     key: c.key, name: c.mon.speciesForme || c.mon.name, icon: c.mon.icon || '',
     hp: c.mon.maxhp > 0 ? Math.max(0, Math.min(100, Math.round(c.mon.hp / c.mon.maxhp * 100))) : 0,
-    fainted: !alive(c), active: !!c.active, selected: !!chosen && c.key === chosen.key
+    fainted: !alive(c), active: !!c.active, selected: !!chosen && c.key === chosen.key,
+    status: alive(c) && STATUSES.includes(c.mon.status) ? c.mon.status : ''
   }));
+}
+
+// What happens to a Pokemon's stat stages the moment it switches in, so a benched Pokemon can be
+// judged as it will actually arrive. Sticky Web lowers Speed by one stage on a grounded Pokemon;
+// some abilities block that, reverse it or answer it (Competitive, Defiant).
+// model: the Pokemon in its base forme, because a Mega has not evolved yet when it comes in.
+const NO_DROP = ['Clear Body', 'White Smoke', 'Full Metal Body', 'Mirror Armor'];
+function entryEffects(model, mon, side) {
+  const out = {boosts: {}, notes: []};
+  const cond = (side && side.conditions) || {};
+  if (!cond.stickyweb) return out;
+  const sp = speciesData(calcForme(model, mon, false));
+  const types = (sp && sp.types) || [];
+  const ability = model.ability || '', item = model.item || '';
+  if (types.includes('Flying') || ability === 'Levitate' || item === 'Air Balloon' || item === 'Heavy-Duty Boots') return out;
+  if (NO_DROP.includes(ability) || item === 'Clear Amulet') { out.notes.push('Sticky Web is blocked by ' + (item === 'Clear Amulet' ? item : ability)); return out; }
+  const d = ability === 'Contrary' ? 1 : ability === 'Simple' ? -2 : -1;
+  out.boosts.spe = d;
+  out.notes.push('Sticky Web ' + (d > 0 ? '+' : '\u2212') + Math.abs(d) + ' Spe' + (ability === 'Contrary' ? ' (Contrary)' : ''));
+  if (d < 0 && ability === 'Defiant') { out.boosts.atk = 2; out.notes.push('Defiant +2 Atk'); }
+  if (d < 0 && ability === 'Competitive') { out.boosts.spa = 2; out.notes.push('Competitive +2 SpA'); }
+  return out;
 }
 
 // Values changed by hand in the panel for one Pokemon: stat stages, HP percent and status.
@@ -569,8 +592,6 @@ function compute(snap, opts) {
   };
   if (!A || !B) return Object.assign(view, {state: 'waiting'});
   const oppKey = (snap.roomid || '') + '|' + B.key, youKey = (snap.roomid || '') + '|' + A.key;
-  const editA = applyEdits(A.mon, (opts.edits || {})[youKey]), editB = applyEdits(B.mon, (opts.edits || {})[oppKey]);
-  const a = editA.mon, b = editB.mon;
   const override = (opts.overrides || {})[oppKey] || {};
   const ctxYou = {forme: (opts.formes || {})[youKey]};
   const ctxOpp = {forme: (opts.formes || {})[oppKey]};
@@ -578,8 +599,19 @@ function compute(snap, opts) {
   // A transformed Pokemon (Ditto) is modelled as itself first, then given what it copied.
   const tfOf = m => (m.transform && (m.volatiles || []).includes('transform') && m.transform.forme ? m.transform : null);
   const asSelf = m => Object.assign({}, m, {speciesForme: m.baseForme || m.speciesForme, ability: m.baseAbility || '', moveTrack: (m.moveTrack || []).filter(n => n && n.charAt(0) !== '*')});
-  const tfA = tfOf(a), tfB = tfOf(b);
   const baseModel = (c, m, key, ctx, tf) => (c.server ? ownModel(tf ? asSelf(m) : m, c.server, ctx) : hiddenModel(tf ? asSelf(m) : m, (opts.overrides || {})[key] || {}, ctx));
+
+  // A Pokemon that is still on the bench is shown as it will be once it has switched in.
+  const entryFor = (c, key, side) => {
+    if (c.active || !alive(c)) return {boosts: {}, notes: []};
+    const pre = baseModel(c, c.mon, key, {forme: 'base'}, tfOf(c.mon));
+    return pre ? entryEffects(pre, c.mon, side) : {boosts: {}, notes: []};
+  };
+  const entA = entryFor(A, youKey, youSide), entB = entryFor(B, oppKey, oppSide);
+  const arriving = (m, ent) => (Object.keys(ent.boosts).length ? Object.assign({}, m, {boosts: Object.assign({}, m.boosts, ent.boosts)}) : m);
+  const editA = applyEdits(arriving(A.mon, entA), (opts.edits || {})[youKey]), editB = applyEdits(arriving(B.mon, entB), (opts.edits || {})[oppKey]);
+  const a = editA.mon, b = editB.mon;
+  const tfA = tfOf(a), tfB = tfOf(b);
   let you = baseModel(A, a, youKey, ctxYou, tfA);
   let opp = baseModel(B, b, oppKey, ctxOpp, tfB);
   if (!you || !opp) return Object.assign(view, {state: 'unknown', missing: !you ? a.speciesForme : b.speciesForme});
@@ -640,11 +672,11 @@ function compute(snap, opts) {
       terrain: fs.terrain, terrainAuto: fs.terrainAuto, battleTerrain: fs.battleTerrain,
       screens: {you: screens(youSide, fo.you), opp: screens(oppSide, fo.opp)}
     },
-    you: {name: shown(a, you), effects: (a.volatiles || []).slice(), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
+    you: {name: shown(a, you), entry: entA.notes, effects: (a.volatiles || []).slice(), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
       adj: adjust(youDef, editA),
       mega: megaView(you), moves: sortMoves(yourRows)},
     opp: {
-      name: shown(b, opp), effects: (b.volatiles || []).slice(), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
+      name: shown(b, opp), entry: entB.notes, effects: (b.volatiles || []).slice(), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
       mega: megaView(opp), adj: adjust(oppDef, editB),
       roles: opp.roles, fitRoles: opp.fitRoles, allRoles: opp.allRoles, roleLocked: !!opp.roleLocked, rolesExact: opp.rolesExact,
       item: opp.item, items: opp.items, itemKnown: opp.itemKnown, itemLost: opp.itemLost,

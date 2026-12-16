@@ -105,7 +105,12 @@ h2 .tog{text-transform:none;letter-spacing:0;font-weight:400}
 .mon .nm{font-size:9px;line-height:30px;height:30px;max-width:44px;overflow:hidden;white-space:nowrap}
 .mon .bar{width:34px;height:3px;background:var(--track);border-radius:2px;overflow:hidden;display:block}
 .mon .bar i{display:block;height:100%}
-.mon.on::after{content:"";position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+/* The dot: white for the Pokemon on the field, the status colour for one with a status (on the field
+   or on the bench), and the status colour with a white ring for both at once. White, not gold,
+   because gold is too close to the yellow used for paralysis. */
+.mon.on::after{content:"";position:absolute;top:2px;right:2px;width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.mon[data-st]::after{content:"";position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--st)}
+.mon.on[data-st]::after{box-shadow:0 0 0 1.5px var(--bg),0 0 0 3px var(--ink)}
 .mon.ko .ic,.mon.ko .nm{opacity:.35;filter:grayscale(1)}
 .mon.unseen{border:1px dashed var(--line);color:var(--muted);font-size:14px;justify-content:center;padding:0}
 h2 small{font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0}
@@ -380,8 +385,9 @@ function teamRow(side, label, list, unseen) {
   html += list.map(t => {
     const st = iconStyle(t.icon);
     const c = t.hp > 50 ? 'var(--good)' : t.hp > 20 ? 'var(--mid)' : 'var(--low)';
-    const tip = t.name + (t.fainted ? ' (fainted)' : ' ' + t.hp + '%') + (t.active ? ', on the field' : '');
-    return '<button class="mon' + (t.active && !t.fainted ? ' on' : '') + (t.fainted ? ' ko' : '') + '" type="button" data-team="' + side + '" data-key="' + esc(t.key) + '" aria-pressed="' + t.selected + '"' +
+    const statusName = t.status ? (STATUS_OPTIONS.find(o => o[0] === t.status) || ['', ''])[1].toLowerCase() : '';
+    const tip = t.name + (t.fainted ? ' (fainted)' : ' ' + t.hp + '%') + (statusName ? ', ' + statusName : '') + (t.active ? ', on the field' : '');
+    return '<button class="mon' + (t.active && !t.fainted ? ' on' : '') + (t.fainted ? ' ko' : '') + '" type="button"' + (t.status ? ' data-st="' + t.status + '"' : '') + ' data-team="' + side + '" data-key="' + esc(t.key) + '" aria-pressed="' + t.selected + '"' +
       ' title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
       (st ? '<span class="ic" style="' + esc(st) + '"></span>' : '<span class="nm">' + esc(t.name.slice(0, 8)) + '</span>') +
       '<span class="bar"><i style="width:' + t.hp + '%;background:' + c + '"></i></span></button>';
@@ -554,6 +560,8 @@ function render() {
   const keep = body.scrollTop;
   const bench = (live, fainted) => fainted ? '<span class="tag">fainted \u00b7 shown at full HP</span>' : (live ? '' : '<span class="tag">not on the field</span>');
   // Transform and Imposter: say what was copied, since the numbers no longer match the name's own stats.
+  // Stat changes a benched Pokemon will take the moment it comes in. They are already in the numbers.
+  const entryNote = s => (s.entry && s.entry.length ? '<p class="note">On switching in: <b>' + s.entry.map(esc).join('</b>, <b>') + '</b></p>' : '');
   const copyNote = s => s.transformed ? '<p class="note">Transformed into <b>' + esc(s.transformed) + '</b>: its stats, typing, ability and moves are copied. HP, level and item stay its own.</p>' : '';
   const critBtn = (side, on) => '<span class="sp"></span><button class="tog" type="button" data-crit="' + side + '" aria-pressed="' + on + '" title="Treat these attacks as critical hits">Crit</button>';
   // Only offered when you clicked away from the field yourself. A Pokemon that has just fainted stays
@@ -561,10 +569,10 @@ function render() {
   const back = !(pick.you || pick.opp) || (v.you.live && v.opp.live && !v.you.fainted && !v.opp.fainted) ? '' : '<div class="chips"><button class="tog" type="button" data-act="live">Back to the Pok\u00e9mon on the field</button></div>';
   body.innerHTML = teamRows(v) + back + speedLine(v) + '<div class="cols"><section class="side-you"><div class="top">' +
     '<h2>' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
-    copyNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj, v.you.effects) + '</div><div class="mvs">' + moveList('you', v.you.moves) + '</div></section>' +
+    copyNote(v.you) + entryNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj, v.you.effects) + '</div><div class="mvs">' + moveList('you', v.you.moves) + '</div></section>' +
     fieldRow(v) + '<section class="side-opp"><div class="top">' +
     '<h2>' + esc(v.opp.name) + ' \u2192 ' + esc(v.you.name) + ' <small>Lv ' + v.opp.level + ' \u00b7 ' + (v.opp.revealedCount >= 4 ? 'all 4 moves seen' : v.opp.revealedCount + ' of 4 moves seen') + '</small>' + bench(v.opp.live, v.opp.fainted) + critBtn('opp', v.opp.crit) + '</h2>' +
-    copyNote(v.opp) + megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj, v.opp.effects) + '</div><div class="mvs">' + moveList('opp', v.opp.moves) + '</div></section></div>' + foot;
+    copyNote(v.opp) + entryNote(v.opp) + megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj, v.opp.effects) + '</div><div class="mvs">' + moveList('opp', v.opp.moves) + '</div></section></div>' + foot;
   body.scrollTop = keep;
 }
 let currentOppKey = '', currentYouKey = '', lastAdj = {you: null, opp: null};

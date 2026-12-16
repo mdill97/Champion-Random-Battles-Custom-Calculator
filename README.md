@@ -37,6 +37,7 @@ After changing any file in `extension/`, click the reload arrow on the extension
 - **Stats and adjustments** under each heading: one column per stat showing its stat points, the stat itself and a stage control, plus typing, HP percent and status. They follow the battle until you change one.
 - **Every move gets a row**, status moves included (shown as "No damage"), each with its PP left. For your Pokémon on the field the PP is the server's own count, the same one on the move buttons; for everything else it is Showdown's running count of PP used. A move nobody has used yet shows full PP.
 - **Transform and Imposter (Ditto)** are handled: the transformed Pokémon keeps its own HP, level and item, and takes the copied Pokémon's other stats, typing, ability and moves (5 PP each).
+- **Switch-in effects on a benched Pokémon.** With Sticky Web on its side, a Pokémon you click on the bench is shown at −1 Speed, as it will arrive. Competitive and Defiant add their +2, Contrary flips the drop, and Clear Body, Levitate and Flying types are unaffected.
 - **Weather, terrain and screens** follow the battle, and each can be set by hand to test a scenario. A setting made by hand is outlined, and is dropped as soon as the real thing changes in the battle.
 - **Hazards** count for a Pokémon you are viewing that is not on the field yet, since it would take them on the way in.
 - Stat changes, status, weather, terrain, screens, Tailwind and Trick Room are read from the battle.
