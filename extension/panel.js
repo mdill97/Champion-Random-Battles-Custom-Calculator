@@ -78,7 +78,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   .cols section.side-you{grid-column:1}.cols section.side-opp{grid-column:2}
   .cols section .top{grid-row:1}.cols section .mvs{grid-row:3}
   /* The two columns span the band's row too, so the band has to sit above them to stay clickable. */
-  .fieldband{grid-column:1 / -1;grid-row:2;grid-template-columns:repeat(4,max-content);justify-content:center;gap:0 30px;position:relative;z-index:1}
+  /* Weather and terrain stay in the middle; each side's screens are centred in the space left on that side. */
+  .fieldband{grid-column:1 / -1;grid-row:2;grid-template-columns:minmax(0,1fr) max-content max-content minmax(0,1fr);gap:0 24px;position:relative;z-index:1}
   .fb.y{order:1}.fb.w{order:2}.fb.t{order:3}.fb.o{order:4}
 }
 .speed{font:500 12px ui-monospace,Consolas,monospace;background:var(--soft);border-left:3px solid var(--accent);padding:4px 8px;border-radius:2px}
@@ -512,7 +513,8 @@ function render() {
     checkSets(false);                     // a new battle is a good moment to make sure the sets are current
   }
   syncField();
-  const opts = {pick, crit, overrides, formes, field: fieldOv, edits};
+  // last: the Pokemon most recently seen on each side of the field, so a faint does not blank the panel.
+  const opts = {pick, crit, overrides, formes, field: fieldOv, edits, last: lastActive};
   let v = CRC.compute(snap, opts);
   // When a new Pokemon comes onto the field, go back to following the battle.
   let moved = false;

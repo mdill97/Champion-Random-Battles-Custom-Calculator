@@ -507,10 +507,17 @@ function roster(snap) {
 // A Pokemon you clicked is shown even if it has fainted. Left alone, the view follows whatever
 // is on the field and still standing.
 // When a Pokemon faints and nothing has replaced it yet, stay on the one that just went down
-// instead of showing nothing. last: the Pokemon that most recently left that side of the field.
-function choose(list, wanted, last) {
+// instead of showing nothing. fallbacks, in order: the Pokemon the panel last saw on that side of
+// the field, then the one Showdown says left most recently. Showdown forgets that at the end of
+// every turn, so it cannot be relied on alone. Failing both (the page was reloaded mid-battle),
+// use the most recently revealed Pokemon that has fainted.
+function choose(list, wanted, fallbacks) {
   const picked = wanted && list.find(c => c.key === wanted);
-  return picked || list.find(c => c.active && alive(c)) || (last && list.find(c => c.key === last)) || list.find(c => c.active) || null;
+  if (picked) return picked;
+  const onField = list.find(c => c.active && alive(c));
+  if (onField) return onField;
+  for (const k of fallbacks || []) { const c = k && list.find(x => x.key === k); if (c) return c; }
+  return list.find(c => c.active) || list.slice().reverse().find(c => !alive(c)) || null;
 }
 function teamView(list, chosen) {
   return list.map(c => ({
@@ -553,7 +560,8 @@ function compute(snap, opts) {
   const youSide = snap.you, oppSide = snap.opp;
   const teams = roster(snap);
   const pick = opts.pick || {}, crit = opts.crit || {};
-  const A = choose(teams.you, pick.you, youSide.last), B = choose(teams.opp, pick.opp, oppSide.last);
+  const seen = opts.last || {};
+  const A = choose(teams.you, pick.you, [seen.you, youSide.last]), B = choose(teams.opp, pick.opp, [seen.opp, oppSide.last]);
   const view = {
     turn: snap.turn, ended: snap.ended,
     teams: {you: teamView(teams.you, A), opp: teamView(teams.opp, B), youUnseen: teams.youUnseen, oppUnseen: teams.oppUnseen},
