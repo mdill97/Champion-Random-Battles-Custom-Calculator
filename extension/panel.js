@@ -34,7 +34,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rz.nw{left:-4px;top:-4px;cursor:nwse-resize}.rz.se{right:-4px;bottom:-4px;cursor:nwse-resize}
 .rz.ne{right:-4px;top:-4px;cursor:nesw-resize}.rz.sw{left:-4px;bottom:-4px;cursor:nesw-resize}
 .rz.se::after{content:"";position:absolute;right:6px;bottom:6px;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);opacity:.7}
-.field{display:flex;flex-direction:column;gap:5px}
 .fl{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:4px}
 .fl.manual select,.tog.manual{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .adj{display:flex;flex-direction:column;gap:5px;font-size:11px}
@@ -62,10 +61,25 @@ button{font:inherit;color:inherit;cursor:pointer}
 .adj input[type="number"]{font:inherit;font-size:12px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:1px 4px;width:54px}
 .fl.manual input{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .teams,.cols{display:flex;flex-direction:column;gap:8px}
-.cols section{display:flex;flex-direction:column;gap:8px;min-width:0}
+.cols section,.cols .top,.cols .mvs{display:flex;flex-direction:column;gap:8px;min-width:0}
+.cols section h2{border-top:0;padding-top:0}
+/* Weather, terrain and screens sit in one band between the stats and the moves. */
+.fieldband{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;justify-items:center;align-items:start;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.fb{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}
+.fb .cap{font:700 10px/1.3 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fb .tog{min-width:92px;text-align:center;padding:1px 6px}
+.fb select{max-width:128px}
+.fb.w{order:1}.fb.t{order:2}.fb.y{order:3}.fb.o{order:4}
 @container (min-width:620px){
-  .teams,.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}
-  .cols section h2{border-top:0;padding-top:0}
+  .teams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 20px;align-items:start}
+  /* Two columns that share three rows: headings and stats, the field band, then the moves. */
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto;gap:8px 20px;align-items:start}
+  .cols section{display:grid;grid-template-rows:subgrid;grid-row:1 / span 3;row-gap:8px}
+  .cols section.side-you{grid-column:1}.cols section.side-opp{grid-column:2}
+  .cols section .top{grid-row:1}.cols section .mvs{grid-row:3}
+  /* The two columns span the band's row too, so the band has to sit above them to stay clickable. */
+  .fieldband{grid-column:1 / -1;grid-row:2;grid-template-columns:repeat(4,max-content);justify-content:center;gap:0 30px;position:relative;z-index:1}
+  .fb.y{order:1}.fb.w{order:2}.fb.t{order:3}.fb.o{order:4}
 }
 .speed{font:500 12px ui-monospace,Consolas,monospace;background:var(--soft);border-left:3px solid var(--accent);padding:4px 8px;border-radius:2px}
 .speed .warn{display:block;color:var(--low);font-weight:600}
@@ -396,15 +410,14 @@ function footer() {
 function fieldRow(v) {
   const f = v.field;
   if (!f) return '';
-  const select = (kind, label, list, value, auto, battle) => '<label class="fl' + (auto ? '' : ' manual') + '">' + label + ' <select data-field="' + kind + '" aria-label="' + label + '">' +
+  const select = (kind, label, list, value, auto, battle) => '<label class="fb ' + kind.charAt(0) + ' fl' + (auto ? '' : ' manual') + '"><span class="cap">' + label + '</span><select data-field="' + kind + '" aria-label="' + label + '">' +
     '<option value="auto"' + (auto ? ' selected' : '') + '>Auto: ' + esc(battle || 'none') + '</option>' +
     '<option value=""' + (!auto && value === '' ? ' selected' : '') + '>None</option>' +
     list.map(x => '<option value="' + x + '"' + (!auto && value === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>';
-  const screens = (side, label) => '<div class="chips"><span class="lab">' + label + '</span>' + f.screens[side].map(x =>
+  const screens = (side, label) => '<div class="fb ' + (side === 'you' ? 'y' : 'o') + '" role="group" aria-label="' + label + ' screens"><span class="cap">' + label + '</span>' + f.screens[side].map(x =>
     '<button class="tog' + (x.auto ? '' : ' manual') + '" type="button" data-screen="' + side + ':' + x.key + '" data-on="' + x.on + '" aria-pressed="' + x.on + '">' + SCREEN_NAMES[x.key] + '</button>').join('') + '</div>';
-  return '<div class="field"><div class="chips">' + select('weather', 'Weather', WEATHERS, f.weather, f.weatherAuto, f.battleWeather) +
-    select('terrain', 'Terrain', TERRAINS, f.terrain, f.terrainAuto, f.battleTerrain) + '</div>' +
-    '<div class="teams">' + screens('you', 'Your side') + screens('opp', 'Their side') + '</div></div>';
+  return '<div class="fieldband">' + screens('you', 'Yours') + select('weather', 'Weather', WEATHERS, f.weather, f.weatherAuto, f.battleWeather) +
+    select('terrain', 'Terrain', TERRAINS, f.terrain, f.terrainAuto, f.battleTerrain) + screens('opp', 'Theirs') + '</div>';
 }
 function adjustRow(side, adj) {
   if (!adj) return '';
@@ -527,11 +540,12 @@ function render() {
   // Only offered when you clicked away from the field yourself. A Pokemon that has just fainted stays
   // on screen until its replacement arrives, and there is nothing to go back to in the meantime.
   const back = !(pick.you || pick.opp) || (v.you.live && v.opp.live && !v.you.fainted && !v.opp.fainted) ? '' : '<div class="chips"><button class="tog" type="button" data-act="live">Back to the Pok\u00e9mon on the field</button></div>';
-  body.innerHTML = teamRows(v) + back + speedLine(v) + fieldRow(v) + '<div class="cols"><section>' +
-    '<h2 style="border-top:0;padding-top:0">' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
-    copyNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj) + moveList('you', v.you.moves) + '</section><section>' +
+  body.innerHTML = teamRows(v) + back + speedLine(v) + '<div class="cols"><section class="side-you"><div class="top">' +
+    '<h2>' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
+    copyNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj) + '</div><div class="mvs">' + moveList('you', v.you.moves) + '</div></section>' +
+    fieldRow(v) + '<section class="side-opp"><div class="top">' +
     '<h2>' + esc(v.opp.name) + ' \u2192 ' + esc(v.you.name) + ' <small>Lv ' + v.opp.level + ' \u00b7 ' + (v.opp.revealedCount >= 4 ? 'all 4 moves seen' : v.opp.revealedCount + ' of 4 moves seen') + '</small>' + bench(v.opp.live, v.opp.fainted) + critBtn('opp', v.opp.crit) + '</h2>' +
-    copyNote(v.opp) + megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj) + moveList('opp', v.opp.moves) + '</section></div>' + foot;
+    copyNote(v.opp) + megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj) + '</div><div class="mvs">' + moveList('opp', v.opp.moves) + '</div></section></div>' + foot;
   body.scrollTop = keep;
 }
 let currentOppKey = '', currentYouKey = '', lastAdj = {you: null, opp: null};
