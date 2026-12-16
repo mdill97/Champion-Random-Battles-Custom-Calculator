@@ -506,13 +506,15 @@ function render() {
   currentOppKey = v.oppKey; currentYouKey = v.youKey;
   const keep = body.scrollTop;
   const bench = (live, fainted) => fainted ? '<span class="tag">fainted \u00b7 shown at full HP</span>' : (live ? '' : '<span class="tag">not on the field</span>');
+  // Transform and Imposter: say what was copied, since the numbers no longer match the name's own stats.
+  const copyNote = s => s.transformed ? '<p class="note">Transformed into <b>' + esc(s.transformed) + '</b>: its stats, typing, ability and moves are copied. HP, level and item stay its own.</p>' : '';
   const critBtn = (side, on) => '<span class="sp"></span><button class="tog" type="button" data-crit="' + side + '" aria-pressed="' + on + '" title="Treat these attacks as critical hits">Crit</button>';
   const back = v.you.live && v.opp.live && !v.you.fainted && !v.opp.fainted ? '' : '<div class="chips"><button class="tog" type="button" data-act="live">Back to the Pok\u00e9mon on the field</button></div>';
   body.innerHTML = teamRows(v) + back + speedLine(v) + fieldRow(v) + '<div class="cols"><section>' +
     '<h2 style="border-top:0;padding-top:0">' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
-    megaRow('you', v.you.mega) + adjustRow('you', v.you.adj) + moveList('you', v.you.moves) + '</section><section>' +
+    copyNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj) + moveList('you', v.you.moves) + '</section><section>' +
     '<h2>' + esc(v.opp.name) + ' \u2192 ' + esc(v.you.name) + ' <small>Lv ' + v.opp.level + ' \u00b7 ' + (v.opp.revealedCount >= 4 ? 'all 4 moves seen' : v.opp.revealedCount + ' of 4 moves seen') + '</small>' + bench(v.opp.live, v.opp.fainted) + critBtn('opp', v.opp.crit) + '</h2>' +
-    megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj) + moveList('opp', v.opp.moves) + '</section></div>' + foot;
+    copyNote(v.opp) + megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj) + moveList('opp', v.opp.moves) + '</section></div>' + foot;
   body.scrollTop = keep;
 }
 let currentOppKey = '', currentYouKey = '', lastAdj = {you: null, opp: null};

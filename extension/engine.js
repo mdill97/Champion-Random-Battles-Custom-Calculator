@@ -34,10 +34,13 @@ function patchStats() {
     const lv = this.species.rbLevel;
     if (g.num !== 0 || !lv) return plain.call(this, g, stat);
     this.level = lv;
+    const mod = stat === 'hp' ? 0 : this.species.rbMods && this.species.rbMods[stat];
+    // A transformed Pokemon carries the stats it copied (and its own HP), not ones worked out from its level.
+    const fixed = this.species.rbStats && this.species.rbStats[stat];
+    if (fixed > 0) return mod ? Math.floor(fixed * mod) : fixed;
     const base = this.species.baseStats[stat], sp = this.evs[stat] || 0;
     const core = Math.floor((2 * base + 31 + Math.max(2 * sp - 1, 0)) * lv / 100);
     if (stat === 'hp') return base === 1 ? 1 : core + lv + 10;
-    const mod = this.species.rbMods && this.species.rbMods[stat];
     return mod ? Math.floor((core + 5) * mod) : core + 5;
   };
   proto.crcPatched = true;
@@ -262,8 +265,32 @@ function ownModel(mon, server, ctx) {
   };
 }
 
+// Transform and Imposter. The user keeps its own HP, level and item, and copies everything else
+// from the target as it stood at that moment: the other five stats, typing, ability and moves
+// (5 PP each). Stat stages are copied too; Showdown's client already reports those.
+// self: this Pokemon's own model (Ditto's set). target: the copied Pokemon's model.
+// mon: the Pokemon as the battle shows it now. asItself: the same Pokemon under its own name.
+function transformModel(self, mon, asItself, target, targetMon, forme, side, exactMoves) {
+  if (!exists(forme)) return null;
+  const plain = m => Object.assign({}, m, {boosts: {}, status: '', volatiles: [], fainted: false, hp: 100, maxhp: 100});
+  const own = buildMon(self, plain(asItself), side, self.defaultRole, false);
+  // The copy takes the target's bare stats, so the target's item must not leak into them.
+  const copied = buildMon(Object.assign({}, target, {item: ''}), plain(targetMon), side, target.defaultRole, false);
+  const stats = {hp: own.rawStats.hp};
+  BOOSTS.forEach(b => { stats[b] = copied.rawStats[b]; });
+  const used = (mon.moveTrack || []).filter(n => n && n.charAt(0) === '*').map(n => moveName(n.slice(1)));
+  const ability = abilityName(mon.ability) || target.ability;
+  return Object.assign({}, self, {
+    megaSet: false, megaNow: false, useMega: false,
+    moves: target.moves.map(m => ({name: m.name, role: self.defaultRole, revealed: exactMoves || !!m.revealed || used.includes(m.name)})),
+    ability, abilities: [ability], abilityKnown: true,
+    transform: {forme, stats, into: forme}
+  });
+}
+
 // The forme whose stats the calculation should use right now.
 function calcForme(model, mon, attacking) {
+  if (model.transform) return model.transform.forme;
   const cur = mon.speciesForme || '';
   if (model.setName === 'Aegislash') {
     if (/Blade/.test(cur) && exists('Aegislash-Blade')) return 'Aegislash-Blade';
@@ -298,6 +325,7 @@ function buildMon(model, mon, side, roleName, attacking) {
   const forme = calcForme(model, mon, attacking);
   const found = dex('species', forme);
   const overrides = Object.assign({}, found && !found.native ? found.data : {}, {rbLevel: mon.level || model.entry.level, rbMods: statMods(model, mon)});
+  if (model.transform) overrides.rbStats = model.transform.stats;
   const p = new calc.Pokemon(gen, forme, {
     overrides,
     evs: spFor(model.entry, roleName || model.defaultRole), nature: 'Serious',
@@ -394,8 +422,14 @@ function runMove(attacker, defender, move, field, crit) {
 }
 // PP left and full PP for one move: the server's own count for your Pokemon on the field, then
 // Showdown's running count of PP used, then full PP for a move that has not been used yet.
-function ppOf(snap, mon, server, name) {
+function ppOf(snap, mon, server, name, copied) {
   const id = toID(name);
+  if (copied) {   // a move copied by Transform: 5 PP at most
+    const cap = Math.min(5, (snap.ppMax && Number(snap.ppMax[id])) || 5);
+    const exact = server && server.pp && server.pp[id], seen = mon && mon.pp && mon.pp['*' + id];
+    const one = x => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && x[1] > 0 ? {left: Math.max(0, Math.min(x[1], x[0])), max: x[1]} : null;
+    return one(exact) || one(seen) || {left: cap, max: cap};
+  }
   const pair = x => Array.isArray(x) && x.length === 2 && Number.isFinite(x[0]) && Number.isFinite(x[1]) && x[1] > 0 ? {left: Math.max(0, Math.min(x[1], x[0])), max: x[1]} : null;
   const full = snap.ppMax && Number(snap.ppMax[id]);
   return pair(server && server.pp && server.pp[id]) || pair(mon && mon.pp && mon.pp[id]) || (full > 0 ? {left: full, max: full} : null);
@@ -505,9 +539,32 @@ function compute(snap, opts) {
   const ctxYou = {forme: (opts.formes || {})[youKey]};
   const ctxOpp = {forme: (opts.formes || {})[oppKey]};
 
-  const you = A.server ? ownModel(a, A.server, ctxYou) : hiddenModel(a, (opts.overrides || {})[youKey] || {}, ctxYou);
-  const opp = hiddenModel(b, override, ctxOpp);
+  // A transformed Pokemon (Ditto) is modelled as itself first, then given what it copied.
+  const tfOf = m => (m.transform && (m.volatiles || []).includes('transform') && m.transform.forme ? m.transform : null);
+  const asSelf = m => Object.assign({}, m, {speciesForme: m.baseForme || m.speciesForme, ability: m.baseAbility || '', moveTrack: (m.moveTrack || []).filter(n => n && n.charAt(0) !== '*')});
+  const tfA = tfOf(a), tfB = tfOf(b);
+  const baseModel = (c, m, key, ctx, tf) => (c.server ? ownModel(tf ? asSelf(m) : m, c.server, ctx) : hiddenModel(tf ? asSelf(m) : m, (opts.overrides || {})[key] || {}, ctx));
+  let you = baseModel(A, a, youKey, ctxYou, tfA);
+  let opp = baseModel(B, b, oppKey, ctxOpp, tfB);
   if (!you || !opp) return Object.assign(view, {state: 'unknown', missing: !you ? a.speciesForme : b.speciesForme});
+  const transformed = (self, selfMon, selfEntry, tf, side) => {
+    // The copied Pokemon, in the forme it had when it was copied. It is normally on the other team.
+    const other = selfEntry === A ? teams.opp : teams.you, same = selfEntry === A ? teams.you : teams.opp;
+    const X = other.find(c => c.key === tf.ident) || same.find(c => c.key === tf.ident && c !== selfEntry);
+    const xMon = Object.assign({}, X ? X.mon : {ident: '', name: tf.forme, baseForme: tf.forme, level: tf.level, moveTrack: [], volatiles: [], boosts: {}, item: '', prevItem: '', ability: '', baseAbility: ''}, {speciesForme: tf.forme});
+    const ctx = {forme: isMega(tf.forme) ? 'mega' : 'base'};
+    const target = X && X.server ? ownModel(xMon, X.server, ctx) : hiddenModel(xMon, X ? (opts.overrides || {})[(snap.roomid || '') + '|' + X.key] || {} : {}, ctx);
+    if (!target) return null;
+    // Your own transformed Pokemon: the server lists the exact moves it copied.
+    if (selfEntry.server && (selfEntry.server.moves || []).length) {
+      const exact = uniq(selfEntry.server.moves.map(moveName));
+      if (exact.length) target.moves = exact.map(n => ({name: n, role: target.defaultRole, revealed: true}));
+    }
+    return transformModel(self, selfMon, asSelf(selfMon), target, xMon, tf.forme, side, !!(X && X.server) || !!selfEntry.server);
+  };
+  if (tfA) you = transformed(you, a, A, tfA, youSide) || you;
+  if (tfB) opp = transformed(opp, b, B, tfB, oppSide) || opp;
+  const shown = (m, model) => (model.transform ? (m.baseForme || 'Ditto') + ' (' + model.transform.into + ')' : m.speciesForme);
 
   // A Mega that has not evolved yet will bring its weather with it.
   let extraWeather;
@@ -522,8 +579,8 @@ function compute(snap, opts) {
   const oppDef = buildMon(opp, b, oppSide, opp.defaultRole, false);
   const youDef = buildMon(you, a, youSide, you.defaultRole, false);
 
-  const yourRows = you.moves.map(m => Object.assign(runMove(buildMon(you, a, youSide, m.role, true), oppDef, m, fieldYou, crit.you), {pp: ppOf(snap, a, A.server, m.name)}));
-  const oppRows = opp.moves.map(m => Object.assign(runMove(buildMon(opp, b, oppSide, m.role, true), youDef, m, fieldOpp, crit.opp), {pp: ppOf(snap, b, null, m.name)}));
+  const yourRows = you.moves.map(m => Object.assign(runMove(buildMon(you, a, youSide, m.role, true), oppDef, m, fieldYou, crit.you), {pp: ppOf(snap, a, A.server, m.name, !!you.transform)}));
+  const oppRows = opp.moves.map(m => Object.assign(runMove(buildMon(opp, b, oppSide, m.role, true), youDef, m, fieldOpp, crit.opp), {pp: ppOf(snap, b, null, m.name, !!opp.transform)}));
 
   // Speed, including the Choice Scarf the opponent might be hiding.
   const trickRoom = fs.pw.includes('trickroom');
@@ -544,11 +601,11 @@ function compute(snap, opts) {
       terrain: fs.terrain, terrainAuto: fs.terrainAuto, battleTerrain: fs.battleTerrain,
       screens: {you: screens(youSide, fo.you), opp: screens(oppSide, fo.opp)}
     },
-    you: {name: a.speciesForme, level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
+    you: {name: shown(a, you), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
       adj: adjust(youDef, editA),
       mega: {can: you.megaSet && !you.megaNow, on: you.useMega}, moves: sortMoves(yourRows)},
     opp: {
-      name: b.speciesForme, level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
+      name: shown(b, opp), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
       mega: {can: opp.megaSet && !opp.megaNow, on: opp.useMega}, adj: adjust(oppDef, editB),
       roles: opp.roles, fitRoles: opp.fitRoles, allRoles: opp.allRoles, roleLocked: !!opp.roleLocked, rolesExact: opp.rolesExact,
       item: opp.item, items: opp.items, itemKnown: opp.itemKnown, itemLost: opp.itemLost,

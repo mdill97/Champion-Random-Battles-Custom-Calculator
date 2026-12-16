@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Everything to paste into the Developer Dashboard for this extension. Upload `dist/champions-randbats-calc-0.8.0.zip` as the package.
+Everything to paste into the Developer Dashboard for this extension. Upload the newest ZIP in `dist/` as the package.
 
 ## Store listing tab
 

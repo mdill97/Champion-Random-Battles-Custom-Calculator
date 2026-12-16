@@ -56,14 +56,18 @@ function maxPP(b, name) {
 function trackedPP(p, b) {
   const out = {};
   (p.moveTrack || []).forEach(row => {
-    const name = String((row && row[0]) || '');
-    if (!name || name.charAt(0) === '*') return;          // a move copied by Transform
-    const max = maxPP(b, name);
+    let name = String((row && row[0]) || '');
+    if (!name) return;
+    // A move copied by Transform is tracked with a star in front and has 5 PP at most.
+    const copied = name.charAt(0) === '*';
+    if (copied) name = name.slice(1);
+    let max = maxPP(b, name);
     if (!max) return;
+    if (copied) max = Math.min(5, max);
     let used = row[1];
     if (Array.isArray(used)) used = used[0];
     used = used === Infinity ? max : (Number(used) || 0);
-    out[toID(name)] = [Math.max(0, Math.min(max, max - used)), max];
+    out[(copied ? '*' : '') + toID(name)] = [Math.max(0, Math.min(max, max - used)), max];
   });
   return out;
 }
@@ -95,6 +99,15 @@ function iconOf(p) {
   } catch (e) { /* no icon, the panel falls back to the name */ }
   return '';
 }
+// Transform and Imposter: which Pokemon this one has turned into, and in which forme.
+function transformInfo(p) {
+  try {
+    const t = p.volatiles && p.volatiles.transform;
+    if (!t) return null;
+    const target = t[1] || {}, fc = p.volatiles.formechange;
+    return {ident: String(target.ident || ''), forme: String((fc && fc[1]) || target.speciesForme || ''), level: Number(t[4] || target.level) || 0};
+  } catch (e) { return null; }
+}
 function monInfo(p, side, b) {
   if (!p) return null;
   let forme = p.speciesForme || '';
@@ -111,6 +124,7 @@ function monInfo(p, side, b) {
     item: String(p.item || ''), prevItem: String(p.prevItem || ''),
     ability: String(p.ability || ''), baseAbility: String(p.baseAbility || ''),
     volatiles: Object.keys(p.volatiles || {}),
+    transform: transformInfo(p),
     timesAttacked: Number(p.timesAttacked) || 0,     // hits taken this stay on the field (Rage Fist)
     active: !!(side && side.active && side.active.indexOf(p) >= 0),
     icon: iconOf(p)
