@@ -2,6 +2,11 @@
 
 What changed in each version of Champions Randbats Calc for Showdown, newest first.
 
+## 0.9.8 (2026-12-17)
+
+- The Spe cell in the stat grid shows the Speed used for turn order, the same number as the line at the top. Paralysis, a Choice Scarf, Unburden and Tailwind now show in it, with the original stat in the tooltip.
+- Watching someone else's battle: the left side has the same set, role, item and ability controls as the right, so both sides can be calculated with any item.
+
 ## 0.9.7 (2026-12-16)
 
 - Unburden doubles Speed once the item is gone, on either side. The boost ends when the Pokémon switches out, as it does in the game.

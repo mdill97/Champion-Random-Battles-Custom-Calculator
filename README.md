@@ -34,7 +34,7 @@ After changing any file in `extension/`, click the reload arrow on the extension
 - **Their item and ability.** Revealed ones are used automatically. Until then you can pick from what the set allows.
 - **Crit** buttons on each half, to see the numbers if those attacks land a critical hit.
 - **Mega or base forme.** A Pokémon holding a Mega Stone that has not evolved yet gets Base and Mega buttons, on either side. It always starts on Base, the forme that is actually on the field, until you pick Mega or it Mega Evolves for real. An opposing Pokémon gets a Mega button whenever its species has a Mega set (one per Mega, so Charizard gets X and Y), with a note when its level says it is the regular set.
-- **Stats and adjustments** under each heading: one column per stat showing its stat points, the stat itself and a stage control, plus typing, HP percent and status. They follow the battle until you change one.
+- **Stats and adjustments** under each heading: one column per stat showing its stat points, the stat itself and a stage control, plus typing, HP percent and status. They follow the battle until you change one. The Spe cell shows the Speed used for turn order, so paralysis, a Choice Scarf, Unburden and Tailwind show in it.
 - **Every move gets a row**, status moves included (shown as "No damage"), each with its PP left. For your Pokémon on the field the PP is the server's own count, the same one on the move buttons; for everything else it is Showdown's running count of PP used. A move nobody has used yet shows full PP.
 - **Transform and Imposter (Ditto)** are handled: the transformed Pokémon keeps its own HP, level and item, and takes the copied Pokémon's other stats, typing, ability and moves (5 PP each).
 - **Switch-in effects on a benched Pokémon.** With Sticky Web on its side, a Pokémon you click on the bench is shown at −1 Speed, as it will arrive. Competitive and Defiant add their +2, Contrary flips the drop, and Clear Body, Levitate and Flying types are unaffected.
@@ -127,6 +127,7 @@ The standalone page does not have these workarounds yet: it leaves the 28 newest
 - Singles only.
 - Move priority is not counted.
 - An unknown item is a guess until it is revealed. The guess is the first item the set lists, so check the dropdown when a Choice Band or Choice Specs is possible.
+- When you watch someone else's battle, both sides are guesses. The left side then gets the same set, role, item and ability controls as the right.
 - Illusion is not detected: a disguised Zoroark is treated as the Pokémon it appears to be.
 - New Mega abilities added after the library's release may not be modelled.
 

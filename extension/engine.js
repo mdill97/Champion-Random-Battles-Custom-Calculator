@@ -680,6 +680,11 @@ function compute(snap, opts) {
   const fieldOpp = fieldFor(fs, oppSide, youSide, !B.active, !A.active, fo.opp, fo.you, charged(b));
   // The tags beside the status: Showdown's own effects, plus Unburden once it is in play.
   const effectsOf = (model, m) => (m.volatiles || []).concat(unburdened(model, m) ? ['unburden'] : []);
+  // What is known and what is still a guess about a set. Your own Pokemon is known from the server;
+  // the opponent's is guessed, and so are both sides when you are watching someone else's battle.
+  const guessView = m => ({hidden: !!m.hidden, candidates: m.candidates || [], roles: m.roles || [], fitRoles: m.fitRoles || [], allRoles: m.allRoles || [],
+    roleLocked: !!m.roleLocked, rolesExact: m.rolesExact, item: m.item, items: m.items || [], itemKnown: m.itemKnown, itemLost: m.itemLost,
+    ability: m.ability, abilities: m.abilities || [], abilityKnown: m.abilityKnown, revealedCount: m.moves.filter(x => x.revealed).length});
   const screens = (side, ov) => SCREENS.map(k => ({key: k, on: screenOn(side, k, ov), auto: !(ov && ov[k] !== undefined)}));
   const adjust = (built, edit) => ({types: built.types.slice(), stats: Object.assign({}, built.rawStats), sp: Object.assign({}, built.evs), boosts: edit.now.boosts, hpPct: edit.now.hpPct, status: edit.now.status, manual: edit.manual, real: edit.real});
   const oppDef = buildMon(opp, b, oppSide, opp.defaultRole, false);
@@ -707,18 +712,14 @@ function compute(snap, opts) {
       terrain: fs.terrain, terrainAuto: fs.terrainAuto, battleTerrain: fs.battleTerrain,
       screens: {you: screens(youSide, fo.you), opp: screens(oppSide, fo.opp)}
     },
-    you: {name: shown(a, you), entry: entA.notes, effects: effectsOf(you, a), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, item: you.item, ability: you.ability, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
+    you: Object.assign({name: shown(a, you), entry: entA.notes, effects: effectsOf(you, a), transformed: you.transform ? you.transform.into : '', level: a.level, setName: you.setName, live: !!A.active, fainted: !alive(A), crit: !!crit.you,
       adj: adjust(youDef, editA),
-      mega: megaView(you), moves: sortMoves(yourRows)},
-    opp: {
-      name: shown(b, opp), entry: entB.notes, effects: effectsOf(opp, b), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, candidates: opp.candidates, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
+      mega: megaView(you), moves: sortMoves(yourRows)}, guessView(you)),
+    opp: Object.assign({
+      name: shown(b, opp), entry: entB.notes, effects: effectsOf(opp, b), transformed: opp.transform ? opp.transform.into : '', level: b.level, setName: opp.setName, live: !!B.active, fainted: !alive(B), crit: !!crit.opp,
       mega: megaView(opp), adj: adjust(oppDef, editB),
-      roles: opp.roles, fitRoles: opp.fitRoles, allRoles: opp.allRoles, roleLocked: !!opp.roleLocked, rolesExact: opp.rolesExact,
-      item: opp.item, items: opp.items, itemKnown: opp.itemKnown, itemLost: opp.itemLost,
-      ability: opp.ability, abilities: opp.abilities, abilityKnown: opp.abilityKnown,
-      revealedCount: opp.moves.filter(m => m.revealed).length,
       moves: sortMoves(oppRows)
-    },
+    }, guessView(opp)),
     speed
   });
 }

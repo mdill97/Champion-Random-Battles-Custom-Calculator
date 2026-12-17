@@ -444,7 +444,7 @@ const EFFECTS = {confusion: ['Confused', 'c'], attract: ['Infatuated', 'a'], lee
 function effectTags(list) {
   return (list || []).filter(id => EFFECTS[id]).map(id => '<span class="fx' + (EFFECTS[id][1] ? ' ' + EFFECTS[id][1] : '') + '">' + EFFECTS[id][0] + '</span>').join('');
 }
-function adjustRow(side, adj, effects) {
+function adjustRow(side, adj, effects, speed) {
   if (!adj) return '';
   const m = adj.manual, any = m.hp || m.status || Object.keys(m.boosts).length;
   const KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
@@ -457,11 +457,20 @@ function adjustRow(side, adj, effects) {
       '<button type="button" data-stage="' + side + ':' + b + ':1" aria-label="Raise ' + STAT_LABELS[b] + ' one stage">+</button></span></td>';
   };
   // The stat as it stands with its stage applied (+1 is x1.5, -1 is x2/3, and so on), coloured
-  // when a stage is in play. Items, status and weather are left to the damage rows.
+  // when a stage is in play. Items, status and weather are left to the damage rows, except for
+  // Speed: that cell shows the number that decides turn order, the same one as the line at the
+  // top, so paralysis, a Choice Scarf, Unburden, Tailwind and weather abilities all show in it.
   const statCell = k => {
     const raw = adj.stats[k], n = k === 'hp' ? 0 : (adj.boosts[k] || 0);
+    const now = n ? Math.floor(raw * (n > 0 ? (2 + n) / 2 : 2 / (2 - n))) : raw;
+    if (k === 'spe' && speed > 0 && speed !== now) {
+      const why = [];
+      if (n) why.push('the ' + (n > 0 ? '+' : '') + n + ' stage');
+      if (adj.status === 'par') why.push('paralysis');
+      if (speed !== (adj.status === 'par' ? Math.floor(now / 2) : now)) why.push('item, ability or field effects');
+      return '<td class="' + (speed > raw ? 'pos' : speed < raw ? 'neg' : '') + '" title="' + raw + ' before ' + why.join(', ') + '">' + speed + '</td>';
+    }
     if (!n) return '<td>' + raw + '</td>';
-    const now = Math.floor(raw * (n > 0 ? (2 + n) / 2 : 2 / (2 - n)));
     return '<td class="' + (n > 0 ? 'pos' : 'neg') + '" title="' + raw + ' before the ' + (n > 0 ? '+' : '') + n + ' stage">' + now + '</td>';
   };
   // One column per stat, like Showdex: stat points, the stat itself, then its stage.
@@ -505,20 +514,20 @@ function speedLine(v) {
   if (s.oppScarf && (s.you > s.opp) !== (s.you > s.oppScarf)) warn = '<span class="warn">Choice Scarf is possible: ' + s.oppScarf + ' Spe would outspeed you</span>';
   return '<div class="speed">' + text + warn + '</div>';
 }
-function oppControls(v) {
-  const o = v.opp;
+function guessControls(side, o) {
+  const at = ' data-side="' + side + '"';
   let html = '';
   if (o.candidates.length > 1) {
     html += '<div class="chips"><span class="lab">Could be</span>' + o.candidates.map(n =>
-      '<button class="tog" type="button" data-set="' + esc(n) + '" aria-pressed="' + (n === o.setName) + '">' + esc(n) + '</button>').join('') + '</div>';
+      '<button class="tog" type="button"' + at + ' data-set="' + esc(n) + '" aria-pressed="' + (n === o.setName) + '">' + esc(n) + '</button>').join('') + '</div>';
   }
   if (o.allRoles.length > 1) {
     html += '<div class="chips"><span class="lab">Role</span>' +
-      '<button class="tog" type="button" data-role="" aria-pressed="' + !o.roleLocked + '">Auto</button>' +
-      o.allRoles.map(r => '<button class="tog" type="button" data-role="' + esc(r) + '" aria-pressed="' + (o.roleLocked && o.roles[0] === r) + '"' +
+      '<button class="tog" type="button"' + at + ' data-role="" aria-pressed="' + !o.roleLocked + '">Auto</button>' +
+      o.allRoles.map(r => '<button class="tog" type="button"' + at + ' data-role="' + esc(r) + '" aria-pressed="' + (o.roleLocked && o.roles[0] === r) + '"' +
         (o.fitRoles.includes(r) ? '' : ' style="opacity:.5" title="Does not fit what has been revealed"') + '>' + esc(r) + '</button>').join('') + '</div>';
   }
-  const select = (kind, list, value) => '<select data-pick="' + kind + '" aria-label="Opponent ' + kind + '">' +
+  const select = (kind, list, value) => '<select' + at + ' data-pick="' + kind + '" aria-label="' + esc(o.name) + ' ' + kind + '">' +
     list.map(x => '<option value="' + esc(x) + '"' + (x === value ? ' selected' : '') + '>' + esc(x) + '</option>').join('') +
     (kind === 'item' ? '<option value=""' + (value === '' ? ' selected' : '') + '>No item</option>' : '') + '</select>';
   let item;
@@ -565,22 +574,23 @@ function render() {
   // Stat changes a benched Pokemon will take the moment it comes in. They are already in the numbers.
   const entryNote = s => (s.entry && s.entry.length ? '<p class="note">On switching in: <b>' + s.entry.map(esc).join('</b>, <b>') + '</b></p>' : '');
   const copyNote = s => s.transformed ? '<p class="note">Transformed into <b>' + esc(s.transformed) + '</b>: its stats, typing, ability and moves are copied. HP, level and item stay its own.</p>' : '';
+  const seen = s => (s.revealedCount >= 4 ? 'all 4 moves seen' : s.revealedCount + ' of 4 moves seen');
   const critBtn = (side, on) => '<span class="sp"></span><button class="tog" type="button" data-crit="' + side + '" aria-pressed="' + on + '" title="Treat these attacks as critical hits">Crit</button>';
   // Only offered when you clicked away from the field yourself. A Pokemon that has just fainted stays
   // on screen until its replacement arrives, and there is nothing to go back to in the meantime.
   const back = !(pick.you || pick.opp) || (v.you.live && v.opp.live && !v.you.fainted && !v.opp.fainted) ? '' : '<div class="chips"><button class="tog" type="button" data-act="live">Back to the Pok\u00e9mon on the field</button></div>';
   body.innerHTML = teamRows(v) + back + speedLine(v) + '<div class="cols"><section class="side-you"><div class="top">' +
-    '<h2>' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + (v.you.ability ? ' \u00b7 ' + esc(v.you.ability) : '') + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
-    copyNote(v.you) + entryNote(v.you) + megaRow('you', v.you.mega) + adjustRow('you', v.you.adj, v.you.effects) + '</div><div class="mvs">' + moveList('you', v.you.moves) + '</div></section>' +
+    '<h2>' + esc(v.you.name) + ' \u2192 ' + esc(v.opp.name) + ' <small>Lv ' + v.you.level + (v.you.hidden ? ' \u00b7 ' + seen(v.you) : (v.you.item ? ' \u00b7 ' + esc(v.you.item) : '') + (v.you.ability ? ' \u00b7 ' + esc(v.you.ability) : '')) + '</small>' + bench(v.you.live, v.you.fainted) + critBtn('you', v.you.crit) + '</h2>' +
+    copyNote(v.you) + entryNote(v.you) + megaRow('you', v.you.mega) + (v.you.hidden ? guessControls('you', v.you) : '') + adjustRow('you', v.you.adj, v.you.effects, v.speed && v.speed.you) + '</div><div class="mvs">' + moveList('you', v.you.moves) + '</div></section>' +
     fieldRow(v) + '<section class="side-opp"><div class="top">' +
-    '<h2>' + esc(v.opp.name) + ' \u2192 ' + esc(v.you.name) + ' <small>Lv ' + v.opp.level + ' \u00b7 ' + (v.opp.revealedCount >= 4 ? 'all 4 moves seen' : v.opp.revealedCount + ' of 4 moves seen') + '</small>' + bench(v.opp.live, v.opp.fainted) + critBtn('opp', v.opp.crit) + '</h2>' +
-    copyNote(v.opp) + entryNote(v.opp) + megaRow('opp', v.opp.mega) + oppControls(v) + adjustRow('opp', v.opp.adj, v.opp.effects) + '</div><div class="mvs">' + moveList('opp', v.opp.moves) + '</div></section></div>' + foot;
+    '<h2>' + esc(v.opp.name) + ' \u2192 ' + esc(v.you.name) + ' <small>Lv ' + v.opp.level + ' \u00b7 ' + seen(v.opp) + '</small>' + bench(v.opp.live, v.opp.fainted) + critBtn('opp', v.opp.crit) + '</h2>' +
+    copyNote(v.opp) + entryNote(v.opp) + megaRow('opp', v.opp.mega) + guessControls('opp', v.opp) + adjustRow('opp', v.opp.adj, v.opp.effects, v.speed && v.speed.opp) + '</div><div class="mvs">' + moveList('opp', v.opp.moves) + '</div></section></div>' + foot;
   body.scrollTop = keep;
 }
 let currentOppKey = '', currentYouKey = '', lastAdj = {you: null, opp: null};
 
 /* ---------- interaction ---------- */
-function choice() { const k = currentOppKey; overrides[k] = overrides[k] || {}; return overrides[k]; }
+function choice(side) { const k = side === 'you' ? currentYouKey : currentOppKey; overrides[k] = overrides[k] || {}; return overrides[k]; }
 function onClick(ev) {
   const t = ev.target.closest('button');
   if (!t) return;
@@ -610,8 +620,8 @@ function onClick(ev) {
     if (want === real) delete fieldOv[side][key]; else { fieldOv[side][key] = want; fieldRef[side][key] = real; }
     render(); return;
   }
-  if (t.dataset.set !== undefined) { const c = choice(); c.set = t.dataset.set; delete c.role; delete c.item; delete c.ability; render(); return; }
-  if (t.dataset.role !== undefined) { const c = choice(); if (t.dataset.role) c.role = t.dataset.role; else delete c.role; render(); }
+  if (t.dataset.set !== undefined) { const c = choice(t.dataset.side); c.set = t.dataset.set; delete c.role; delete c.item; delete c.ability; render(); return; }
+  if (t.dataset.role !== undefined) { const c = choice(t.dataset.side); if (t.dataset.role) c.role = t.dataset.role; else delete c.role; render(); }
 }
 function onChange(ev) {
   const t = ev.target;
@@ -631,7 +641,7 @@ function onChange(ev) {
     render(); return;
   }
   if (!t.dataset || !t.dataset.pick) return;
-  choice()[t.dataset.pick] = t.value;
+  choice(t.dataset.side)[t.dataset.pick] = t.value;
   render();
 }
 
