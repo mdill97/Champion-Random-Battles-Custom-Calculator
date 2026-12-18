@@ -40,11 +40,19 @@ The panel only reads the battle on your screen. It never clicks or sends anythin
 
 Not for other formats: the panel stays hidden outside Champions random battles (singles).
 
-What's new in version 0.9.8 (17 December 2026)
+What's new in version 0.9.9 (18 December 2026)
+• Storm Drain: Water moves into Tatsugiri show as absorbed
+• Protean and Libero give their same-type bonus once per switch-in, as in the game
+• A Pokémon that drops to one type (Protean, Soak, Roost) no longer keeps its old second type
+• Picking Mega for Raichu X brings Electric Terrain with it
+• Knock Off gets no bonus against a Mega Stone on Heatran, Latias, Latios or Tatsugiri
+• Super Fang shows half of the target's remaining HP
+• Slow Start halves Speed as well as Attack
+• The KO text says when Sturdy, a Focus Sash or Disguise will stop a knockout
+
+Version 0.9.8 and earlier
 • The Spe stat shows the Speed used for turn order, so paralysis, a Choice Scarf and Unburden show in it
 • Watching a battle: pick the item, ability and set for the left side as well as the right
-
-Version 0.9.7 and earlier
 • Unburden doubles Speed once the item is gone, and stops when the Pokémon switches out
 • Charge doubles the next Electric move, from the move Charge or from Electromorphosis
 • Typing follows the battle: a Pokémon that changes type (Protean, Soak, Roost) is calculated with the typing it has now

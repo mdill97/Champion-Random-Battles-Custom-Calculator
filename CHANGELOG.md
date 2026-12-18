@@ -2,6 +2,19 @@
 
 What changed in each version of Champions Randbats Calc for Showdown, newest first.
 
+## 0.9.9 (2026-12-18)
+
+Damage fixes from a check of the calc against Showdown's Champions rules.
+
+- Storm Drain: Water moves into Tatsugiri show as absorbed instead of showing damage.
+- Protean and Libero give the same-type bonus once per stay on the field, as in the game. After the type has changed, only moves of the new type get it. Before, every move got it, which read 50% too high.
+- A Pokémon that drops from two types to one (Protean, Soak, Roost) no longer keeps its old second type. Before, a Greninja that turned Ice was still treated as part Dark, and a Charizard that used Roost as still Flying.
+- Picking Mega for Raichu X before it evolves brings Electric Terrain with it, the way a weather Mega already brought its weather. Rising Voltage was reading less than half of its real damage.
+- Knock Off gets no bonus against Heatran, Latias, Latios or Tatsugiri holding their Mega Stone. It was 50% too high.
+- Super Fang shows half of the HP the target has left, instead of "No damage".
+- Slow Start halves Speed as well as Attack, so the turn order line is right for Regigigas. A tag beside the status shows while it is active.
+- The KO text says when a hit will not knock the target out: Sturdy or a Focus Sash on a Pokémon at full HP, and Mimikyu's Disguise. Before, it could say "guaranteed OHKO".
+
 ## 0.9.8 (2026-12-17)
 
 - The Spe cell in the stat grid shows the Speed used for turn order, the same number as the line at the top. Paralysis, a Choice Scarf, Unburden and Tailwind now show in it, with the original stat in the tooltip.

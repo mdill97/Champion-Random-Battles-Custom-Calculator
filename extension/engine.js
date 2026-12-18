@@ -12,6 +12,18 @@ const WEATHER = {sunnyday: 'Sun', raindance: 'Rain', sandstorm: 'Sand', snowscap
   desolateland: 'Harsh Sunshine', primordialsea: 'Heavy Rain', deltastream: 'Strong Winds'};
 const TERRAIN = {electricterrain: 'Electric', grassyterrain: 'Grassy', psychicterrain: 'Psychic', mistyterrain: 'Misty'};
 const WEATHER_BY_ABILITY = {'Drought': 'Sun', 'Drizzle': 'Rain', 'Sand Stream': 'Sand', 'Snow Warning': 'Snow'};
+const TERRAIN_BY_ABILITY = {'Electric Surge': 'Electric', 'Grassy Surge': 'Grassy', 'Psychic Surge': 'Psychic', 'Misty Surge': 'Misty'};
+// Abilities that take no damage from one type of move. The library has its own rule for the ones it
+// lists; this table only covers one it does not list yet (Storm Drain, as of 0.12.0).
+const ABSORB = {'Storm Drain': 'Water', 'Water Absorb': 'Water', 'Dry Skin': 'Water', 'Volt Absorb': 'Electric', 'Lightning Rod': 'Electric',
+  'Motor Drive': 'Electric', 'Flash Fire': 'Fire', 'Well-Baked Body': 'Fire', 'Sap Sipper': 'Grass', 'Earth Eater': 'Ground'};
+// Abilities that let an attack ignore the target's ability (Sturdy, Disguise, Storm Drain...).
+const BREAKERS = ['Mold Breaker', 'Teravolt', 'Turboblaze'];
+// Moves that take half of the HP the target has left. The library returns no damage for them.
+const HALVERS = ['superfang', 'naturesmadness', 'ruination'];
+// Stands in for Protean or Libero once it has been used up, so the library stops adding its bonus.
+// Pressure changes nothing about damage.
+const SPENT_ABILITY = 'Pressure';
 const BOOSTS = ['atk', 'def', 'spa', 'spd', 'spe'];
 const STATUSES = ['slp', 'psn', 'brn', 'frz', 'par', 'tox'];
 
@@ -358,8 +370,15 @@ function statMods(model, mon) {
     if (item === 'Choice Specs') mods.spa = 1.5;
     if (item === 'Assault Vest') mods.spd = 1.5;
   }
-  if (ability === 'Slow Start' && (mon.volatiles || []).includes('slowstart')) mods.atk = (mods.atk || 1) * 0.5;
+  // Slow Start halves Attack and Speed for the first five turns on the field.
+  if (ability === 'Slow Start' && (mon.volatiles || []).includes('slowstart')) { mods.atk = (mods.atk || 1) * 0.5; mods.spe = 0.5; }
   return mods;
+}
+// Protean and Libero change the user's type once per stay on the field (Showdown, data/abilities.ts).
+// After that the Pokemon keeps the type it took, and only moves of that type get the same-type bonus.
+// The library gives the bonus to every move, so once the type has changed the ability is left out.
+function typeShiftSpent(model, mon) {
+  return (model.ability === 'Protean' || model.ability === 'Libero') && (mon.volatiles || []).includes('typechange');
 }
 // Unburden doubles Speed once the item is gone, for as long as the Pokemon stays in. Showdown marks a
 // lost item with 'itemremoved' and clears the mark when the Pokemon switches, which ends the boost.
@@ -380,12 +399,16 @@ function buildMon(model, mon, side, roleName, attacking) {
   // The library works with two types, so a third one added by a move is left out.
   if (!(model.useMega && !model.megaNow)) {
     const live = uniq((mon.types || []).map(t => { const d = gen.types.get(toID(t)); return d ? d.name : ''; })).slice(0, 2);
-    if (live.length) overrides.types = live;
+    // The library lays these over the species' own types slot by slot, so a Pokemon that drops from
+    // two types to one (Protean, Soak, Roost) would keep its old second type. '???' fills that slot:
+    // it is neutral to everything and matches no move.
+    const own = (found && found.data.types) || [];
+    if (live.length) overrides.types = live.length < own.length ? live.concat('???') : live;
   }
   const p = new calc.Pokemon(gen, forme, {
     overrides,
     evs: spFor(model.entry, roleName || model.defaultRole), nature: 'Serious',
-    ability: model.ability || undefined, item: model.item || undefined,
+    ability: typeShiftSpent(model, mon) ? SPENT_ABILITY : (model.ability || undefined), item: model.item || undefined,
     status: STATUSES.includes(mon.status) ? mon.status : '',
     boosts,
     abilityOn: (mon.volatiles || []).includes('flashfire') || unburdened(model, mon),
@@ -414,12 +437,13 @@ function sideObj(side, incoming, ov) {
 }
 // What the battle says the weather and terrain are, and what the panel should use instead if
 // you picked something by hand (fo.weather / fo.terrain: undefined = follow the battle, '' = none).
-function fieldState(snap, extraWeather, fo) {
+function fieldState(snap, extraWeather, fo, extraTerrain) {
   fo = fo || {};
   const pw = (snap.pseudoWeather || []).map(n => toID(n));
   const terrainId = pw.find(n => TERRAIN[n]);
   const battleWeather = WEATHER[toID(snap.weather || '')] || extraWeather || '';
-  const battleTerrain = terrainId ? TERRAIN[terrainId] : '';
+  // A terrain that a Mega will set as it evolves replaces whatever terrain is up now.
+  const battleTerrain = extraTerrain || (terrainId ? TERRAIN[terrainId] : '');
   return {
     pw, battleWeather, battleTerrain,
     weather: fo.weather !== undefined ? fo.weather : battleWeather, weatherAuto: fo.weather === undefined,
@@ -456,11 +480,51 @@ function moveOverrides(name, attacker) {
   if (found.native && !changed) return undefined;
   return Object.assign({}, found.native ? {} : data, changed ? {basePower: power} : {});
 }
+// A Mega Stone cannot be knocked off its own Pokemon, so Knock Off gets no bonus against it. The
+// library knows that for the stones it lists; this covers the ones borrowed from the mainline data.
+function stuckStone(p) {
+  if (!p.item || gen.items.get(toID(p.item))) return false;
+  const found = dex('items', p.item), stone = found && found.data.megaStone;
+  return !!stone && Object.keys(stone).some(k => p.name === k || p.name.indexOf(k + '-') === 0);
+}
+// True when the target's ability soaks up this type of move and the library has no rule for it.
+function absorbed(attacker, defender, type) {
+  const ability = defender.ability;
+  if (!ability || ABSORB[ability] !== type || gen.abilities.get(toID(ability))) return false;
+  return !BREAKERS.includes(attacker.ability);
+}
+// Super Fang and the like: half of the HP the target has left, at least 1, and nothing into a type
+// that is immune to the move.
+function halfDamage(attacker, defender, type) {
+  const chart = gen.types.get(toID(type));
+  const scrappy = (attacker.ability === 'Scrappy' || attacker.ability === "Mind's Eye") && (type === 'Normal' || type === 'Fighting');
+  const immune = (defender.types || []).some(t => !(scrappy && t === 'Ghost') && chart && chart.effectiveness[t] === 0);
+  return immune ? 0 : Math.max(1, Math.floor(defender.curHP() / 2));
+}
+// What stops a hit that the numbers say should knock the target out. The library's KO text does
+// not look at any of these, so it is replaced here.
+//  - Disguise takes the first hit for Mimikyu.
+//  - Sturdy and Focus Sash leave the holder on 1 HP when it is hit from full HP.
+// A move that hits more than once gets through all three, and so do entry hazards on a Pokemon
+// that has not come in yet, because it is then no longer at full HP.
+function survivalNote(attacker, defender, field, out) {
+  if (!(out.max > 0) || out.hits > 1) return '';
+  const breaker = BREAKERS.includes(attacker.ability);
+  if (defender.ability === 'Disguise' && defender.name === 'Mimikyu' && !breaker) return 'Disguise takes this hit';
+  const side = field && field.defenderSide;
+  if (out.curHP !== out.maxHP || out.max < out.curHP || (side && (side.isSR || side.spikes))) return '';
+  if (defender.ability === 'Sturdy' && !breaker) return 'Sturdy: survives on 1 HP';
+  if (defender.item === 'Focus Sash') return 'Focus Sash: survives on 1 HP';
+  return '';
+}
 function runMove(attacker, defender, move, field, crit) {
   const out = {name: move.name, revealed: !!move.revealed};
   try {
+    const id = toID(move.name);
     const m = new calc.Move(gen, move.name, {ability: attacker.ability, item: attacker.item, species: attacker.name, isCrit: !!crit, overrides: moveOverrides(move.name, attacker)});
-    const r = calc.calculate(gen, attacker, defender, m, field);
+    let target = defender;
+    if (id === 'knockoff' && stuckStone(defender)) { target = defender.clone(); target.item = undefined; }
+    const r = calc.calculate(gen, attacker, target, m, field);
     const range = r.range();
     out.type = r.move.type; out.category = r.move.category; out.hits = r.move.hits;
     // The power the move actually has here, when it differs from the printed one (Stored Power, Facade...).
@@ -472,6 +536,17 @@ function runMove(attacker, defender, move, field, crit) {
     if (out.max > 0) {   // the library logs to the console when asked about a move that does nothing
       try { out.ko = r.kochance(false).text || ''; } catch (e) { out.ko = ''; }
       try { out.desc = r.fullDesc('%', false); } catch (e) { out.desc = ''; }
+    }
+    if (out.category !== 'Status') {
+      if (HALVERS.includes(id) && out.max === 0) {
+        const half = halfDamage(attacker, defender, out.type);
+        if (half > 0) { out.min = out.max = half; out.ko = 'half of its current HP'; out.desc = move.name + ' takes half of the HP the target has left.'; }
+      }
+      if (out.max > 0 && absorbed(attacker, defender, out.type)) {
+        out.min = out.max = 0; out.ko = 'absorbed by ' + defender.ability; out.desc = defender.ability + ' takes no damage from ' + out.type + ' moves.';
+      }
+      const note = survivalNote(attacker, defender, field, out);
+      if (note) out.ko = note;
     }
   } catch (err) {
     out.error = String((err && err.message) || err);
@@ -671,11 +746,16 @@ function compute(snap, opts) {
   const shown = (m, model) => (model.transform ? (m.baseForme || 'Ditto') + ' (' + model.transform.into + ')' : m.speciesForme);
 
   // A Mega that has not evolved yet will bring its weather with it.
-  let extraWeather;
-  [you, opp].forEach(m => { if (m.useMega && !m.megaNow && WEATHER_BY_ABILITY[m.ability]) extraWeather = WEATHER_BY_ABILITY[m.ability]; });
+  // So will one whose ability sets a terrain (Mega Raichu X and Electric Terrain).
+  let extraWeather, extraTerrain;
+  [you, opp].forEach(m => {
+    if (!m.useMega || m.megaNow) return;
+    if (WEATHER_BY_ABILITY[m.ability]) extraWeather = WEATHER_BY_ABILITY[m.ability];
+    if (TERRAIN_BY_ABILITY[m.ability]) extraTerrain = TERRAIN_BY_ABILITY[m.ability];
+  });
 
   const fo = opts.field || {};
-  const fs = fieldState(snap, extraWeather, fo);
+  const fs = fieldState(snap, extraWeather, fo, extraTerrain);
   const fieldYou = fieldFor(fs, youSide, oppSide, !A.active, !B.active, fo.you, fo.opp, charged(a));
   const fieldOpp = fieldFor(fs, oppSide, youSide, !B.active, !A.active, fo.opp, fo.you, charged(b));
   // The tags beside the status: Showdown's own effects, plus Unburden once it is in play.
@@ -686,7 +766,7 @@ function compute(snap, opts) {
     roleLocked: !!m.roleLocked, rolesExact: m.rolesExact, item: m.item, items: m.items || [], itemKnown: m.itemKnown, itemLost: m.itemLost,
     ability: m.ability, abilities: m.abilities || [], abilityKnown: m.abilityKnown, revealedCount: m.moves.filter(x => x.revealed).length});
   const screens = (side, ov) => SCREENS.map(k => ({key: k, on: screenOn(side, k, ov), auto: !(ov && ov[k] !== undefined)}));
-  const adjust = (built, edit) => ({types: built.types.slice(), stats: Object.assign({}, built.rawStats), sp: Object.assign({}, built.evs), boosts: edit.now.boosts, hpPct: edit.now.hpPct, status: edit.now.status, manual: edit.manual, real: edit.real});
+  const adjust = (built, edit) => ({types: built.types.filter(t => t && t !== '???'), stats: Object.assign({}, built.rawStats), sp: Object.assign({}, built.evs), boosts: edit.now.boosts, hpPct: edit.now.hpPct, status: edit.now.status, manual: edit.manual, real: edit.real});
   const oppDef = buildMon(opp, b, oppSide, opp.defaultRole, false);
   const youDef = buildMon(you, a, youSide, you.defaultRole, false);
 

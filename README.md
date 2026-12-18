@@ -33,13 +33,14 @@ After changing any file in `extension/`, click the reload arrow on the extension
 - **Who moves first**, with a warning when a hidden Choice Scarf would change that.
 - **Their item and ability.** Revealed ones are used automatically. Until then you can pick from what the set allows.
 - **Crit** buttons on each half, to see the numbers if those attacks land a critical hit.
-- **Mega or base forme.** A Pokémon holding a Mega Stone that has not evolved yet gets Base and Mega buttons, on either side. It always starts on Base, the forme that is actually on the field, until you pick Mega or it Mega Evolves for real. An opposing Pokémon gets a Mega button whenever its species has a Mega set (one per Mega, so Charizard gets X and Y), with a note when its level says it is the regular set.
+- **Mega or base forme.** A Pokémon holding a Mega Stone that has not evolved yet gets Base and Mega buttons, on either side. It always starts on Base, the forme that is actually on the field, until you pick Mega or it Mega Evolves for real. Picking Mega also brings the weather or terrain that Mega sets as it evolves. An opposing Pokémon gets a Mega button whenever its species has a Mega set (one per Mega, so Charizard gets X and Y), with a note when its level says it is the regular set.
 - **Stats and adjustments** under each heading: one column per stat showing its stat points, the stat itself and a stage control, plus typing, HP percent and status. They follow the battle until you change one. The Spe cell shows the Speed used for turn order, so paralysis, a Choice Scarf, Unburden and Tailwind show in it.
 - **Every move gets a row**, status moves included (shown as "No damage"), each with its PP left. For your Pokémon on the field the PP is the server's own count, the same one on the move buttons; for everything else it is Showdown's running count of PP used. A move nobody has used yet shows full PP.
 - **Transform and Imposter (Ditto)** are handled: the transformed Pokémon keeps its own HP, level and item, and takes the copied Pokémon's other stats, typing, ability and moves (5 PP each).
 - **Switch-in effects on a benched Pokémon.** With Sticky Web on its side, a Pokémon you click on the bench is shown at −1 Speed, as it will arrive. Competitive and Defiant add their +2, Contrary flips the drop, and Clear Body, Levitate and Flying types are unaffected.
-- **Abilities and typing follow the battle.** The ability and types used are the ones Showdown reports at that moment: a Mega's ability once it evolves, a traced ability, and a type changed by Protean, Soak or Roost. They return to normal when the Pokémon switches out.
-- **Unburden and Charge.** Unburden doubles Speed once the item is gone and stops after a switch. Charge, from the move or from Electromorphosis or Wind Power, doubles the next Electric move. Each shows as a tag beside the status while it is in play.
+- **Abilities and typing follow the battle.** The ability and types used are the ones Showdown reports at that moment: a Mega's ability once it evolves, a traced ability, and a type changed by Protean, Soak or Roost. They return to normal when the Pokémon switches out. Protean and Libero give their same-type bonus once per stay on the field: after the type has changed, only moves of the new type get it.
+- **Unburden, Charge and Slow Start.** Unburden doubles Speed once the item is gone and stops after a switch. Charge, from the move or from Electromorphosis or Wind Power, doubles the next Electric move. Slow Start halves Attack and Speed for its first five turns. Each shows as a tag beside the status while it is in play.
+- **Hits that will not knock out.** The KO text says so when Sturdy or a Focus Sash leaves a full-HP Pokémon on 1 HP, and when Mimikyu's Disguise takes the hit. A move that hits more than once gets through, and so does Mold Breaker against Sturdy and Disguise.
 - **Weather, terrain and screens** follow the battle, and each can be set by hand to test a scenario. A setting made by hand is outlined, and is dropped as soon as the real thing changes in the battle.
 - **Hazards** count for a Pokémon you are viewing that is not on the field yet, since it would take them on the way in.
 - Stat changes, status, weather, terrain, screens, Tailwind and Trick Room are read from the battle.
@@ -110,6 +111,8 @@ The extension works around this in `engine.js`:
 - Pokémon and moves missing from the library's Champions list are taken from the mainline data the library also ships.
 - Choice Band, Choice Specs, Assault Vest, Toxic Boost, Dragon's Maw, Transistor, Slow Start and Dragon Energy are applied as the flat multipliers the library's newer source uses. These land within a point or two of the exact result.
 - Rage Fist's power follows Showdown's own count of hits taken (50 more per hit, up to 350). In Champions that count resets when the Pokémon switches out.
+- Storm Drain takes no damage from Water moves, and Knock Off gets no bonus against the Mega Stones the library does not list (Heatranite, Latiasite, Latiosite, Tatsugirinite).
+- Super Fang takes half of the HP the target has left. The library returns no damage for it in any generation, so this rule stays on.
 
 Each workaround switches itself off once the library lists the item or ability, so replacing the two files in `extension/vendor/` with a newer release is enough.
 
@@ -120,6 +123,7 @@ The standalone page does not have these workarounds yet: it leaves the 28 newest
 - Stats for the original 342 Pokémon match the formula above, and about 37,800 damage calculations agree between two independent builds of the fix.
 - One live battle: Pinsir's Earthquake into Slurpuff did 35% (calc 32.2 to 38.0%), and Slurpuff's Flamethrower into Pinsir did 52.8%, which is exactly 84 damage, one of the 16 rolls the calc lists.
 - The extension reproduces that battle's numbers, and every one of the 373 sets calculates without errors as both attacker and defender.
+- 18 Dec 2026: base stats and typing for all 373 Pokémon, and power, type and category for all 283 moves in the sets, match Showdown's data files. About 90 ability and item cases, the four terrains and the four weathers were run through the engine; the fixes in 0.9.9 came out of that check.
 - The extension was tested in Chrome against a simulated Showdown page, not yet in a live battle.
 
 ## Known limits

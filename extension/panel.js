@@ -435,12 +435,13 @@ function fieldRow(v) {
     select('terrain', 'Terrain', TERRAINS, f.terrain, f.terrainAuto, f.battleTerrain) + screens('opp', 'Theirs') + '</div>';
 }
 // Effects that sit on top of a status and come and go with the battle: a Pokemon can be paralyzed
-// and confused at once. They are shown as tags beside the status. Only the last two change the
-// numbers: Charge doubles the next Electric move, and Unburden doubles Speed once the item is gone.
+// and confused at once. They are shown as tags beside the status. Only the last three change the
+// numbers: Charge doubles the next Electric move, Unburden doubles Speed once the item is gone, and
+// Slow Start halves Attack and Speed for its first five turns.
 const EFFECTS = {confusion: ['Confused', 'c'], attract: ['Infatuated', 'a'], leechseed: ['Leech Seed', ''], yawn: ['Drowsy', ''], taunt: ['Taunted', ''],
   encore: ['Encored', ''], disable: ['Disabled', ''], curse: ['Cursed', ''], saltcure: ['Salt Cure', ''], substitute: ['Substitute', ''],
   perish3: ['Perish in 3', ''], perish2: ['Perish in 2', ''], perish1: ['Perish in 1', ''], perish0: ['Perish now', ''],
-  charge: ['Charged: Electric \u00d72', ''], unburden: ['Unburden: Speed \u00d72', '']};
+  charge: ['Charged: Electric \u00d72', ''], unburden: ['Unburden: Speed \u00d72', ''], slowstart: ['Slow Start: Atk and Speed \u00d7\u00bd', '']};
 function effectTags(list) {
   return (list || []).filter(id => EFFECTS[id]).map(id => '<span class="fx' + (EFFECTS[id][1] ? ' ' + EFFECTS[id][1] : '') + '">' + EFFECTS[id][0] + '</span>').join('');
 }
